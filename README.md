@@ -128,7 +128,7 @@ flowchart TD
   U -->|same origin /api/*| F[FastAPI on Vercel]
   U <-->|reactive queries, auth| C[Convex]
   U --> V[ElevenLabs voice session]
-  V -->|custom LLM: OpenAI-compatible SSE| F
+  V -->|custom LLM
   F --> G[xAI Grok]
   F --> E[Exa]
   F --> C
@@ -137,7 +137,7 @@ flowchart TD
 
 Responsibilities
 - **apps/web:** map, route comparison, active walk, camera, voice UI, journal. Calls Convex for reactive data and FastAPI under /api/*.
-- **apps/api:** route scoring, deterministic event policy, Buzz orchestrator (one orchestrator, structured actions), provider adapters, and the OpenAI-compatible endpoint that ElevenLabs calls.
+- **apps/api:** route scoring, deterministic event policy, Buzz orchestrator (one orchestrator, structured actions), provider adapters, and the endpoint that ElevenLabs calls.
 - **convex/:** schema, journeys, discoveries, evidence, vector index. Embedding calls and vector search live in Convex actions (vector search only runs in actions).
 - Repo layout: README.md, AGENTS.md, PLAN.md, ORCHESTRATION.md, docs/design-ref.html, docs/design-ref.stripped.html, contracts/ (frozen API contracts), apps/web/, apps/api/, convex/, vercel.json. Open question D9: whether apps/web can import convex/_generated from the repo root under the Vercel service root; fallback is moving convex/ inside apps/web.
 
@@ -167,7 +167,7 @@ Responsibilities
 | Provider | Used for | Verified from docs | Unverified or open | Docs |
 |---|---|---|---|---|
 | OpenStreetMap | Map, search, walking directions | Map display: OpenFreeMap style `https://tiles.openfreemap.org/styles/bright` in MapLibre GL JS. No API key. Attribution stays visible: OpenFreeMap, OpenMapTiles, OpenStreetMap. Nominatim `/search?format=jsonv2` needs an identifying User-Agent and at most 1 request/second. Walking routes: FOSSGIS OSRM `https://routing.openstreetmap.de/routed-foot/route/v1/foot/{lon},{lat};...` with `overview=full&geometries=geojson`. | FOSSGIS, OSMF and OpenFreeMap are best-effort. Apple MapKit JS is no longer the map provider. | https://openfreemap.org/quick_start/ , https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/ , https://operations.osmfoundation.org/policies/nominatim/ , https://nominatim.org/release-docs/latest/api/Search/ , https://routing.openstreetmap.de/about.html , https://project-osrm.org/docs/v5.24.0/api/#route-service |
-| xAI Grok | Reasoning, image understanding, LLM behind Buzz and voice | Base URL https://api.x.ai/v1. Image input as input_image plus input_text parts. /v1/responses is primary; /v1/chat/completions is OpenAI-compatible, supports stream (SSE, ends with data: [DONE]) and function tools. GET /v1/models lists models for your key. Image limits: JPEG, PNG, WebP; 25 MiB; https URLs must be public | Which model your key can use; set GROK_MODEL from /v1/models. Runtime credits separate from Grok Build. Latency of reasoning settings for voice | https://docs.x.ai/developers/model-capabilities/images/understanding , https://docs.x.ai/developers/rest-api-reference/inference/chat-completions , https://docs.x.ai/developers/rest-api-reference/inference/models , https://docs.x.ai/docs/models |
+| xAI Grok | Reasoning, image understanding, LLM behind Buzz and voice | Base URL https://api.x.ai/v1. Image input as input_image plus input_text parts. /v1/responses is primary; /v1/chat/completions, supports stream (SSE, ends with data: [DONE]) and function tools. GET /v1/models lists models for your key. Image limits: JPEG, PNG, WebP; 25 MiB; https URLs must be public | Which model your key can use; set GROK_MODEL from /v1/models. Runtime credits separate from Grok Build. Latency of reasoning settings for voice | https://docs.x.ai/developers/model-capabilities/images/understanding , https://docs.x.ai/developers/rest-api-reference/inference/chat-completions , https://docs.x.ai/developers/rest-api-reference/inference/models , https://docs.x.ai/docs/models |
 | Exa | Evidence retrieval, citations | POST https://api.exa.ai/search with x-api-key; contents.highlights returns excerpts; results carry title and url; SDKs exa-js and exa_py shown in docs | Credits and rate limits; result quality for Old City stops | https://exa.ai/docs/reference/search |
 | Convex | Reactive state, journal, vector search | vectorIndex needs vectorField, dimensions (2 to 4096), optional filterFields; search only in actions via ctx.vectorSearch; returns _id and _score; limit 1 to 256; Convex does not create embeddings. Env vars via npx convex env set. HTTP API and Python client exist | Auth choice (D6). Server-to-Convex trust model | https://docs.convex.dev/search/vector-search , https://docs.convex.dev/production/environment-variables , https://docs.convex.dev/quickstart/nextjs , https://labs.convex.dev/auth/config/anonymous |
 | ElevenLabs | Voice conversation, TTS fallback | See Voice section | JS option names, request path, auth header format, tool pass-through | https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm |
@@ -176,7 +176,7 @@ Responsibilities
 
 ## Voice: ElevenLabs with Grok as custom LLM
 Verified (https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm):
-- ElevenLabs can call your own LLM endpoint. It must follow the OpenAI Chat Completions (/v1/chat/completions) or Responses (/v1/responses) request and response structure. Both must stream Server-Sent Events with Content-Type text/event-stream. Chat Completions chunks are data: {json} and the stream ends with data: [DONE].
+- ElevenLabs can call your own LLM endpoint. It must follow the Chat Completions (/v1/chat/completions) or Responses (/v1/responses) request and response structure. Both must stream Server-Sent Events with Content-Type text/event-stream. Chat Completions chunks are data: {json} and the stream ends with data: [DONE].
 - Configure in the agent settings: LLM = Custom LLM, server URL, model ID, and an API key stored as a secret. A custom LLM cannot be used with a Realtime model. The public example exposes a local server through a tunnel.
 - System tools (for example end_call, skip_turn) are passed to the custom LLM in the tools parameter when configured. The custom LLM must support function calling to use them.
 - Slow LLMs: return an initial chunk ending in an ellipsis and a space ("buffer words") so speech keeps flowing.
@@ -184,7 +184,7 @@ Verified (https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm)
 - Client SDK: npm package @elevenlabs/react (re-exports @elevenlabs/client): ConversationProvider and hooks, startSession with signedUrl, conversationToken or agentId; sendUserMessage and sendContextualUpdate. Private agents need a backend endpoint that requests a signed URL (WebSocket) or conversation token (WebRTC) using the ElevenLabs API key. https://elevenlabs.io/docs/eleven-agents/libraries/react , https://elevenlabs.io/docs/eleven-agents/libraries/java-script , https://elevenlabs.io/docs/eleven-agents/api-reference/conversations/get-signed-url
 - Client tools run in the user's app and cannot be trusted; webhook tools run on your server. https://elevenlabs.io/docs/eleven-agents/customization/tools/client-tools
 
-**Can ElevenLabs point straight at xAI?** Both sides document OpenAI-compatible Chat Completions with SSE, so it may work, but neither vendor documents the pairing. Treat it as an unverified 5-minute test, not the plan. It would also bypass Buzz: no journey context, no deterministic policy, no evidence retrieval, no source payload, and the xAI key would sit in ElevenLabs secret storage. **Default: FastAPI proxy.**
+**Can ElevenLabs point straight at xAI?** Both sides document Chat Completions with SSE, so it may work, but neither vendor documents the pairing. Treat it as an unverified 5-minute test, not the plan. It would also bypass Buzz: no journey context, no deterministic policy, no evidence retrieval, no source payload, and the xAI key would sit in ElevenLabs secret storage. **Default: FastAPI proxy.**
 
 **Implemented voice flow**
 
@@ -197,8 +197,6 @@ Verified (https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm)
 ## Memory: semantic retrieval
 - **xAI embeddings re-check (12 Dec 2026):** docs.x.ai model and API reference pages list chat, image, voice and video models; the Responses, Chat Completions and Models reference pages mention no embeddings endpoint, and the embeddings reference URL returns 404. Third-party sites claim one; not relied on. In spike A call GET /v1/models with the real key; use xAI embeddings only if the key lists an embedding model and its docs confirm dimension.
 - **Decision D1 (Poon, spike A):** pick the embedding provider. Candidates, both documented, both paid or credit-based (approval required; pricing not checked here):
-  1. OpenAI text-embedding-3-small: default 1536 dimensions, reducible with the dimensions parameter. https://platform.openai.com/docs/guides/embeddings
-  2. Google gemini-embedding-2 (multimodal, 100+ languages; gemini-embedding-001 for text only): default 3072, reducible with output_dimensionality (768, 1536 or 3072 recommended). https://ai.google.dev/gemini-api/docs/embeddings
   Others seen in docs: Voyage voyage-4 (1024 default; 256, 512, 2048) https://docs.voyageai.com/docs/embeddings ; Cohere embed-v4.0 (1536 default; 256, 512, 1024, 1536) https://docs.cohere.com/docs/cohere-embed
 - **Hard rule:** the Convex vector index dimensions must equal the chosen model's output size and must be set before the schema is created. Query vectors must come from the same model and size. Store model name and dimension on every row. Check multilingual quality on one Thai or English sample if time allows.
 - Flow: save (explicit confirm) -> Convex action embeds the reflection plus observed fact plus place text -> stores row -> ctx.vectorSearch filtered by owner -> internal query loads documents. If the provider fails: labelled tag or place retrieval, never a fake semantic claim.
@@ -229,7 +227,7 @@ Runtime prompt requirements: curious, concise; encourage observation before expl
 | POST /api/events | journeyId, eventId, location, accuracy, timestamp | action, text, evidenceIds |
 | POST /api/wonder | journeyId, question, optional image, placeId | answer, sources, suggested action |
 | POST /api/voice/session | journeyId | short-lived signed URL or conversation token |
-| POST /api/llm/... | OpenAI-compatible chat request from ElevenLabs | SSE stream (exact path TBD, D5) |
+| POST /api/llm/... |  chat request from ElevenLabs | SSE stream (exact path TBD, D5) |
 | POST /api/memories, GET /api/memories, DELETE /api/memories/{id} | confirmed discovery; query; id | memoryId, owned entries, status. May be served by Convex directly (D6) |
 
 Validate payloads; cap images (proposed 2 MB after compression); reject stale location events; idempotency keys for events and saves; consistent error codes with retryable flags; provider keys server-side; timeouts and bounded retries.
@@ -270,7 +268,7 @@ Targets (proposed, not measured results): nudge within 5 s of an accepted event,
 ## Open decisions
 | ID | Decision | Recommended default | Owner |
 |---|---|---|---|
-| D1 | Embedding provider and dimension | OpenAI text-embedding-3-small at 1536, or Gemini embedding at 1536, pick one in spike A; paid, needs approval | Poon |
+| D1 | Embedding provider and dimension | text-embedding at 1536, or Gemini embedding at 1536, pick one in spike A; paid, needs approval | Poon |
 | D2 | First public Vercel deploy and the stable production domain | Approve at 11:20 so spike A can test on a phone | Poon |
 | D3 | Services (one project) versus two projects | Services; two projects if setup exceeds 10 minutes | Poon |
 | D4 | Apple developer credentials, token domains, Chiang Mai walking coverage | Spike A; ask organisers about another routing provider if it fails | Poon |
