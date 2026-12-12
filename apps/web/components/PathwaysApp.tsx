@@ -7,6 +7,7 @@ import {
   useConversation,
 } from "@elevenlabs/react";
 import { BirdScreen } from "@/components/BirdScreen";
+import { ClosingScreen } from "@/components/ClosingScreen";
 import {
   api,
   type Evidence,
@@ -29,7 +30,8 @@ type Screen =
   | "memory"
   | "detail"
   | "future"
-  | "pause";
+  | "pause"
+  | "closing";
 
 const DEMO_ORIGIN = "Tha Phae Gate";
 const DEMO_DEST = "Khao Soi Khun Yai";
@@ -186,6 +188,14 @@ function useMounted() {
   return useSyncExternalStore(
     () => () => undefined,
     () => true,
+    () => false,
+  );
+}
+
+function useClosingLink() {
+  return useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.hash === "#closing",
     () => false,
   );
 }
@@ -523,13 +533,17 @@ function AppShell() {
     setScreen("walk");
   }
 
-  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder"].includes(screen);
+  const closingLink = useClosingLink();
+  const showClosing = screen === "closing" || (closingLink && screen === "splash");
+  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder", "closing"].includes(
+    screen,
+  );
   const activeTab =
     screen === "wonder" || screen === "story" ? 1 : screen === "memory" || screen === "detail" ? 2 : 0;
 
   return (
     <main className="relative mx-auto h-dvh w-full max-w-[430px] overflow-hidden bg-paper text-ink shadow-[0_10px_44px_#24251c25]">
-      {screen === "splash" ? (
+      {screen === "splash" && !showClosing ? (
         <section className="flex h-full flex-col justify-between px-6 pt-16 pb-12">
           <div>
             <p className="font-hand text-[34px] leading-none tracking-[-1.6px] text-purple">Pathways</p>
@@ -1050,7 +1064,25 @@ function AppShell() {
               : "Walk somewhere together, then ask Buzz about it."}
           </p>
           <PrimaryButton onClick={() => setScreen(memories[0] ? "detail" : "memory")}>Revisit our memory</PrimaryButton>
+          <button
+            type="button"
+            className="mt-2 min-h-11 w-full rounded-chip border border-line bg-transparent text-[13px] text-purple"
+            onClick={() => setScreen("closing")}
+          >
+            End this wander
+          </button>
         </div>
+      ) : null}
+
+      {showClosing ? (
+        <ClosingScreen
+          onNewWander={() => {
+            if (window.location.hash === "#closing") {
+              window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+            }
+            setScreen("wander");
+          }}
+        />
       ) : null}
 
       {navVisible ? (
