@@ -32,6 +32,7 @@ type Screen =
 const DEMO_ORIGIN = "Tha Phae Gate";
 const DEMO_DEST = "Khao Soi Khun Yai";
 const WANDER_PAD = { top: 280, bottom: 400, left: 32, right: 32 };
+const WALK_PAD = { top: 170, bottom: 430, left: 36, right: 36 };
 
 const NAV_ICONS = [
   "M3 18Q9 6 15 12T21 3M3 18l5 1M21 3l-1 5",
@@ -133,6 +134,34 @@ function Chip({
   );
 }
 
+function placeTitle(name?: string | null) {
+  const trimmed = name?.split(",")[0]?.trim();
+  return trimmed || "your destination";
+}
+
+function WalkOrb() {
+  return (
+    <span className="walk-orb" aria-hidden>
+      <svg viewBox="0 0 24 24">
+        <path d="M12 1.4c.35 3.7 1.55 5.35 5.1 6.6C13.55 9.25 12.35 10.9 12 14.6c-.35-3.7-1.55-5.35-5.1-6.6C10.45 6.75 11.65 5.1 12 1.4z" />
+        <path d="M18.2 13.2c.18 1.5.7 2.15 2.1 2.6-1.4.45-1.92 1.1-2.1 2.6-.18-1.5-.7-2.15-2.1-2.6 1.4-.45 1.92-1.1 2.1-2.6z" />
+      </svg>
+    </span>
+  );
+}
+
+function LaneMark() {
+  return (
+    <svg className="walk-thumb-art" viewBox="0 0 76 64" aria-hidden>
+      <rect width="76" height="64" fill="var(--color-line)" />
+      <circle cx="16" cy="22" r="12" fill="var(--color-green)" stroke="var(--color-purple)" strokeWidth="1.4" />
+      <circle cx="60" cy="20" r="14" fill="var(--color-green)" stroke="var(--color-purple)" strokeWidth="1.4" />
+      <path d="M38 64c8-16 8-28 0-40" fill="none" stroke="var(--color-purple)" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="38" cy="18" r="5" fill="var(--color-paper)" stroke="var(--color-purple)" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
 function Orb() {
   return (
     <div
@@ -200,6 +229,7 @@ function AppShell() {
   const [user, setUser] = useState<LatLng | null>(null);
   const [nudge, setNudge] = useState<{ text: string; sources: Evidence[] } | null>(null);
   const [later, setLater] = useState(false);
+  const [walkCard, setWalkCard] = useState<"quiet" | "look">("quiet");
   const [photo, setPhoto] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [question, setQuestion] = useState("What is this, and why is it here?");
@@ -262,6 +292,7 @@ function AppShell() {
         if (result.action === "nudge" && result.text) {
           setNudge({ text: result.text, sources: result.sources || [] });
           setLater(false);
+          setWalkCard("look");
         }
       } catch {
         // Keep walking even if an event is rejected.
@@ -360,8 +391,11 @@ function AppShell() {
       evidence: plan.evidence,
     });
     setJourneyId(created.journeyId);
+    setReplay(false);
     setReplayIndex(0);
     setNudge(null);
+    setLater(false);
+    setWalkCard("quiet");
     setScreen("walk");
   }
 
@@ -496,7 +530,7 @@ function AppShell() {
     setScreen("future");
   }
 
-  const navVisible = !["splash", "save", "future", "pause", "wander"].includes(screen);
+  const navVisible = !["splash", "save", "future", "pause", "wander", "walk"].includes(screen);
   const activeTab =
     screen === "wonder" || screen === "story" ? 1 : screen === "memory" || screen === "detail" ? 2 : 0;
 
@@ -638,20 +672,45 @@ function AppShell() {
       ) : null}
 
       {screen === "walk" ? (
-        <section className="flex h-full flex-col">
-          <header className="flex shrink-0 items-center gap-2 bg-paper px-3 pt-6 pb-2">
-            <button type="button" className="grid h-11 w-11 place-items-center text-[22px] text-purple" onClick={() => setScreen("wander")}>
+        <section className="walk">
+          <div className="absolute inset-0">
+            {mounted ? (
+              <MapCanvas
+                fitPadding={WALK_PAD}
+                route={selectedRoute}
+                routeColor={mode === "hidden_discoveries" ? "#4d2d66" : "#777a83"}
+                origin={plan?.origin}
+                destination={plan?.destination}
+                pois={mode === "hidden_discoveries" ? plan?.pois : []}
+                user={user}
+              />
+            ) : null}
+            {!selectedRoute?.geometry || selectedRoute.geometry.length < 2 ? (
+              <p className="walk-fallback">Route unavailable. The line appears when a real path comes back.</p>
+            ) : null}
+          </div>
+          <header className="walk-top">
+            <button type="button" className="walk-back" aria-label="Back to Wander" onClick={() => setScreen("wander")}>
               ‹
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] tracking-wide text-muted uppercase">
-                {mode === "hidden_discoveries" ? "With a stop" : "Direct"}
-              </p>
-              <h3 className="truncate text-[16px]">To {plan?.destination.name}</h3>
+            <div className="walk-heading">
+              <p className="walk-eyebrow">{mode === "hidden_discoveries" ? "Hidden Discoveries" : "Fastest route"}</p>
+              <h3>Towards {placeTitle(plan?.destination.name)}</h3>
+              <span className="walk-guidance">
+                {replay
+                  ? "Location replay"
+                  : !selectedRoute?.geometry || selectedRoute.geometry.length < 2
+                    ? "Route unavailable"
+                    : mode === "hidden_discoveries"
+                      ? "Follow the purple pathway"
+                      : "Follow the direct path"}
+              </span>
             </div>
             <button
               type="button"
-              className="min-h-11 px-2 text-[13px] text-purple"
+              className="walk-mute"
+              aria-pressed={muted}
+              aria-label={muted ? "Unmute Buzz" : "Mute Buzz"}
               onClick={() => {
                 const next = !muted;
                 setMuted(next);
@@ -662,81 +721,136 @@ function AppShell() {
               {muted ? "Unmute" : "Mute"}
             </button>
           </header>
-          <div className="map-frame">
-            {mounted ? (
-              <MapCanvas
-                route={selectedRoute}
-                origin={plan?.origin}
-                destination={plan?.destination}
-                pois={mode === "hidden_discoveries" ? plan?.pois : []}
-                user={user}
-              />
+          <div className="walk-sheet">
+            <div className="walk-handle" />
+            <button type="button" className="walk-buzz" aria-label="Talk with Buzz" onClick={() => void startVoice()}>
+              <WalkOrb />
+              <span>
+                <strong>Buzz is with you</strong>
+                <p>{caption || voiceLabel || "Enjoy the walk. I'll keep an eye out."}</p>
+              </span>
+            </button>
+            {voiceLabel === "Continuing in text" ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const line = textTurn.trim();
+                  if (!line) return;
+                  setQuestion(line);
+                  setCaption(line);
+                  setTextTurn("");
+                  setScreen("wonder");
+                }}
+              >
+                <p className="walk-note">Voice fallback: continuing in text.</p>
+                <input
+                  className="walk-text"
+                  value={textTurn}
+                  onChange={(event) => setTextTurn(event.target.value)}
+                  placeholder="Type to Buzz"
+                  aria-label="Type to Buzz"
+                />
+              </form>
             ) : null}
-          </div>
-          <div className="shrink-0 bg-paper px-5 pt-3 pb-[5.25rem] shadow-[0_-10px_28px_#24251c12]">
-            <div className="flex items-center gap-3">
-              <Orb />
-              <div>
-                <strong className="text-[15px]">Buzz</strong>
-                <p className="text-[13px] text-purple">
-                  {caption || voiceLabel || "Walking with you. Look, or talk."}
+            {walkCard === "look" ? (
+              <div className="walk-nudge">
+                <h2>
+                  {nudge && !later ? placeTitle(plan?.pois[0]?.name || plan?.destination.name) : "Look closer"}
+                </h2>
+                <p>
+                  {nudge && !later ? nudge.text : "Point the camera at what you notice, or talk with Buzz."}
                 </p>
-              </div>
-            </div>
-            {nudge && !later ? (
-              <div className="mt-4">
-                <h2 className="font-hand text-[26px] text-purple">Worth a look</h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{nudge.text}</p>
-                {nudge.sources.length ? (
-                  <ul className="mt-2 space-y-1 text-[13px]">
+                {nudge && !later && nudge.sources.length ? (
+                  <ul className="walk-sources">
                     {nudge.sources.map((source) => (
                       <li key={source.id}>
-                        <a className="text-purple underline" href={source.url} target="_blank" rel="noreferrer">
+                        <a href={source.url} target="_blank" rel="noreferrer">
                           {source.title}
                         </a>
                       </li>
                     ))}
                   </ul>
+                ) : nudge && !later ? (
+                  <p className="walk-note">{plan?.evidenceLabel || "No live source"}</p>
                 ) : null}
-                <PrimaryButton onClick={() => setScreen("wonder")}>Look closer</PrimaryButton>
-                <button type="button" className="mt-1 min-h-11 w-full text-[13px] text-muted" onClick={() => setLater(true)}>
-                  Keep walking
+                <button type="button" className="walk-chip" onClick={() => setScreen("wonder")}>
+                  Look closer
+                </button>
+                <button
+                  type="button"
+                  className="walk-textbtn"
+                  onClick={() => {
+                    setLater(true);
+                    setWalkCard("quiet");
+                  }}
+                >
+                  Maybe later
+                </button>
+                <button
+                  type="button"
+                  className="walk-textbtn"
+                  onClick={() => {
+                    const next = replay ? replayIndex + 4 : replayIndex;
+                    setReplay(true);
+                    setReplayIndex(next);
+                    const point = sampleRoute(selectedRoute, next);
+                    if (point) {
+                      setUser(point);
+                      void sendEvent("replay", point, 8);
+                    }
+                  }}
+                >
+                  {replay ? "Location replay · next step" : "Location replay"}
                 </button>
               </div>
             ) : (
-              <div className="mt-3">
-                <PrimaryButton onClick={() => setScreen("wonder")}>Look closer</PrimaryButton>
-                <button
-                  type="button"
-                  className="mt-2 min-h-11 w-full rounded-2xl border border-purple text-[15px] text-purple"
-                  onClick={() => void startVoice()}
-                >
-                  Talk with Buzz
+              <div className="walk-nudge">
+                <h2>Hey, slow down a little.</h2>
+                <p>Hear those birds? Let’s put the destination aside for a moment.</p>
+                <button type="button" className="walk-thumb" onClick={() => setScreen("pause")}>
+                  <LaneMark />
+                  <span>
+                    take a little pause ↗<small>Listen to the city around us</small>
+                  </span>
                 </button>
-                <div className="mt-2 flex justify-between text-[13px] text-muted">
-                  <button type="button" className="min-h-11" onClick={() => setScreen("pause")}>
-                    A quiet moment
-                  </button>
-                  <button
-                    type="button"
-                    className="min-h-11"
-                    onClick={() => {
-                      const next = replay ? replayIndex + 4 : replayIndex;
-                      setReplay(true);
-                      setReplayIndex(next);
-                      const point = sampleRoute(selectedRoute, next);
-                      if (point) {
-                        setUser(point);
-                        void sendEvent("replay", point, 8);
-                      }
-                    }}
-                  >
-                    {replay ? "Next step" : "Along the path"}
-                  </button>
-                </div>
+                <button type="button" className="walk-chip" onClick={() => setWalkCard("look")}>
+                  Keep wandering
+                </button>
               </div>
             )}
           </div>
+          <nav className="wander-nav" aria-label="Primary">
+            {(
+              [
+                ["Wander", "wander"],
+                ["Wonder", "wonder"],
+                ["Remember", "memory"],
+              ] as const
+            ).map(([label, target], index) => (
+              <button
+                key={label}
+                type="button"
+                className={index === 0 ? "on" : undefined}
+                onClick={() => {
+                  if (target === "memory") {
+                    void loadMemories();
+                    try {
+                      setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
+                    } catch {
+                      setPhotos({});
+                    }
+                  }
+                  setScreen(target === "wander" ? "wander" : target);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  {index === 1 ? <circle cx="12" cy="12" r="8" /> : null}
+                  <path d={NAV_ICONS[index]} />
+                </svg>
+                {label}
+              </button>
+            ))}
+          </nav>
         </section>
       ) : null}
 
