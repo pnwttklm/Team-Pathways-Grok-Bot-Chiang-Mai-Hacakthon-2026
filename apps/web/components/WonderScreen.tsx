@@ -1,5 +1,6 @@
 "use client";
 
+import BuzzMuteButton, { type BuzzMuteControl } from "./BuzzMuteButton";
 import { useEffect, useRef, useState } from "react";
 
 type CameraState = "idle" | "requesting" | "live" | "denied" | "unavailable";
@@ -49,6 +50,7 @@ export default function WonderScreen({
   askError,
   pill,
   placeLabel,
+  buzzMute,
   onPhoto,
   onBack,
   onMemories,
@@ -60,6 +62,7 @@ export default function WonderScreen({
   askError: string | null;
   pill: string;
   placeLabel: string | null;
+  buzzMute?: BuzzMuteControl;
   onPhoto: (dataUrl: string) => void;
   onBack: () => void;
   onMemories: () => void;
@@ -197,10 +200,11 @@ export default function WonderScreen({
         <div className="wonder-card">
           <div className="wonder-buzz">
             <BuzzOrb />
-            <div>
+            <div className="flex-1">
               <strong>Wonder with Buzz</strong>
               <p>Curious about something?</p>
             </div>
+            {buzzMute ? <BuzzMuteButton {...buzzMute} /> : null}
           </div>
           <button
             type="button"

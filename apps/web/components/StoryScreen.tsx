@@ -1,6 +1,7 @@
 "use client";
 
 import type { Evidence } from "@/lib/api";
+import BuzzMuteButton, { type BuzzMuteControl } from "./BuzzMuteButton";
 
 function Orb() {
   return (
@@ -27,6 +28,7 @@ export default function StoryScreen({
   onWander,
   onMemory,
   voiceControl,
+  buzzMute,
 }: {
   photo: string | null;
   paragraphs: string[];
@@ -40,7 +42,8 @@ export default function StoryScreen({
   onRemember: () => void;
   onWander: () => void;
   onMemory: () => void;
-  voiceControl?: { label: string; status: string | null; onClick: () => void };
+  voiceControl?: { label: string; status: string | null; disabled: boolean; onClick: () => void };
+  buzzMute?: BuzzMuteControl;
 }) {
   return (
     <section className="v6-story">
@@ -61,7 +64,7 @@ export default function StoryScreen({
             <strong>Buzz</strong>
             <p className="v6-muted">A little story for you</p>
           </div>
-          <span className="v6-eyebrow">Wonder</span>
+          {buzzMute ? <BuzzMuteButton {...buzzMute} /> : <span className="v6-eyebrow">Wonder</span>}
         </div>
         <h1>a little golden discovery.</h1>
         {fallback ? <p className="v6-fallback-label">Buzz fallback · prototype story</p> : null}
@@ -91,7 +94,12 @@ export default function StoryScreen({
           <button type="button" className="v6-chip" onClick={onMap}>
             Show on map
           </button>
-          {voiceControl ? <button type="button" className="v6-chip" onClick={voiceControl.onClick}>{voiceControl.label}</button> : null}
+          {voiceControl ? (
+            <button type="button" className="v6-chip" disabled={voiceControl.disabled}
+              onClick={voiceControl.onClick}>
+              {voiceControl.label}
+            </button>
+          ) : null}
         </div>
         {voiceControl?.status ? <p className="v6-note" role="status">{voiceControl.status}</p> : null}
         <button type="button" className="v6-primary" onClick={onRemember}>

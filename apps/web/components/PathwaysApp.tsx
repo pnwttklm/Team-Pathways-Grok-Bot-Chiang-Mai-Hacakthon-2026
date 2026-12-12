@@ -197,6 +197,9 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
   const [recallMemory, setRecallMemory] = useState<MemoryRecord | null>(null);
   const [sampleJournal, setSampleJournal] = useState(false);
   const [voiceLabel, setVoiceLabel] = useState<string | null>(null);
+  const [buzzMuted, setBuzzMuted] = useState(false);
+  const buzzMutedRef = useRef(false);
+  const spokenAnswer = useRef<HTMLAudioElement | null>(null);
   const [caption, setCaption] = useState("");
   const [textTurn, setTextTurn] = useState("");
   const [toast, setToast] = useState<string | null>(null);
@@ -205,6 +208,7 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
   const wonderJourneyId = useRef<string | null>(null);
 
   const conversation = useConversation({
+    volume: htmlDemo ? (buzzMuted ? 0 : 1) : undefined,
     onMessage: (payload) => {
       if (payload.message) setCaption(payload.message);
     },
@@ -490,31 +494,42 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
       return;
     }
     if (voiceStatus === "connecting" || voiceLabel === "Connecting…") return;
+    if (buzzMutedRef.current) return;
     setVoiceLabel("Connecting…");
     try {
       const session = await api.voiceSession();
+      if (buzzMutedRef.current) {
+        setVoiceLabel(null);
+        return;
+      }
+      const onConnect = () => {
+        if (buzzMutedRef.current) conversation.setVolume({ volume: 0 });
+        conversation.sendContextualUpdate(JSON.stringify({
+          place: isTemplePhoto(photo) ? TEMPLE_NAME : plan?.hidden?.poi.name,
+          previousAnswer: answer,
+        }));
+        setVoiceLabel("Talking with Buzz");
+      };
       if (session.conversationToken) {
-        await conversation.startSession({
+        conversation.startSession({
           conversationToken: session.conversationToken,
           connectionType: "webrtc",
+          onConnect,
         });
-        conversation.sendContextualUpdate(JSON.stringify({ place: isTemplePhoto(photo) ? TEMPLE_NAME : plan?.hidden?.poi.name, previousAnswer: answer }));
-        setVoiceLabel("Talking with Buzz");
         return;
       }
       if (session.signedUrl) {
-        await conversation.startSession({
+        conversation.startSession({
           signedUrl: session.signedUrl,
           connectionType: "websocket",
+          onConnect,
         });
-        conversation.sendContextualUpdate(JSON.stringify({ place: isTemplePhoto(photo) ? TEMPLE_NAME : plan?.hidden?.poi.name, previousAnswer: answer }));
-        setVoiceLabel("Talking with Buzz");
         return;
       }
       throw new Error("no session");
     } catch {
       setVoiceLabel("Continuing in text");
-      if (answer) {
+      if (answer && !buzzMutedRef.current) {
         try {
           const response = await fetch("/api/voice/speak", {
             method: "POST",
@@ -523,16 +538,43 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
           });
           if (response.ok) {
             const blob = await response.blob();
-            const audio = new Audio(URL.createObjectURL(blob));
-            await audio.play();
-            setCaption(answer);
-            return;
+            if (buzzMutedRef.current) return;
+            stopSpokenAnswer();
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            spokenAnswer.current = audio;
+            const release = () => {
+              URL.revokeObjectURL(url);
+              if (spokenAnswer.current === audio) spokenAnswer.current = null;
+            };
+            audio.addEventListener("ended", release, { once: true });
+            try {
+              await audio.play();
+              setCaption(answer);
+            } catch {
+              release();
+            }
           }
         } catch {
           // Text remains available.
         }
       }
     }
+  }
+
+  function stopSpokenAnswer() {
+    const audio = spokenAnswer.current;
+    if (!audio) return;
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+    spokenAnswer.current = null;
+  }
+
+  function toggleBuzzMute() {
+    const next = !buzzMutedRef.current;
+    buzzMutedRef.current = next;
+    setBuzzMuted(next);
+    if (next) stopSpokenAnswer();
   }
 
   async function saveMoment() {
@@ -1029,6 +1071,7 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
           askError={askError}
           pill={isTemplePhoto(photo) ? DEMO_PILL : "◉  Photo view"}
           placeLabel={isTemplePhoto(photo) ? TEMPLE_NAME : null}
+          buzzMute={htmlDemo ? { muted: buzzMuted, onToggle: toggleBuzzMute } : undefined}
           onPhoto={(dataUrl) => {
             setPhoto(dataUrl);
             setAnswer(null);
@@ -1074,8 +1117,10 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
           voiceControl={htmlDemo ? {
             label: voiceStatus === "connected" ? "End voice chat" : "Talk with Buzz",
             status: caption || voiceLabel,
+            disabled: voiceStatus !== "connected" && buzzMuted,
             onClick: () => void startVoice(),
           } : undefined}
+          buzzMute={htmlDemo ? { muted: buzzMuted, onToggle: toggleBuzzMute } : undefined}
         />
       ) : null}
 
