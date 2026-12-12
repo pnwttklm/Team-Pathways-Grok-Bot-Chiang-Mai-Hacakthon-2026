@@ -55,7 +55,7 @@ async def exa_search(query: str, limit: int = 3) -> dict[str, Any]:
         highlights = item.get("highlights") or []
         excerpt = " ".join(highlights)[:500] if highlights else (item.get("text") or "")[:500]
         url = item.get("url")
-        if not url:
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             continue
         sources.append(
             {

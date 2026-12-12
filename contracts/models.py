@@ -89,9 +89,11 @@ class BuzzActionResponse(BaseModel):
 
 class WonderRequest(BaseModel):
     journeyId: str
-    question: str
+    question: str = Field(min_length=1, max_length=1200)
     placeId: str | None = None
-    imageBase64: str | None = None
+    imageBase64: str | None = Field(default=None, max_length=2_800_000)
+    priorAnswer: str | None = Field(default=None, max_length=3000)
+    memoryId: str | None = Field(default=None, max_length=100)
 
 
 class Evidence(BaseModel):
