@@ -1085,3 +1085,251 @@ body {
     transition: none !important;
   }
 }
+
+/* ===== v6 pitch scenes 0-5, 7, 8: splash, wander, walk stops, birdsong ===== */
+.v6-splash {
+  position: absolute;
+  inset: 0;
+  background: center / 100% 100% no-repeat url("/v6/img00.webp");
+}
+
+.v6-splash-go {
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 2%;
+  height: 8%;
+  border: 0;
+  border-radius: 40px;
+  background: transparent;
+}
+
+.v6-splash-go:focus-visible {
+  outline: 2px solid #bbf195;
+  outline-offset: 3px;
+}
+
+.v6-origin {
+  gap: 8px;
+}
+
+.v6-map {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #faf8ed;
+}
+
+.v6-map text {
+  font-family: inherit;
+}
+
+.v6-map .comparison,
+.v6-map .discovery-pin,
+.v6-map .spontaneous-pin {
+  display: none;
+}
+
+.v6-map.is-discovery .comparison,
+.v6-map.is-discovery .discovery-pin,
+.v6-map.is-discovery .spontaneous-pin {
+  display: block;
+}
+
+.v6-map .comparison {
+  opacity: 0.75;
+}
+
+.v6-map .path.direct {
+  stroke: #777a83;
+}
+
+.v6-map.is-discovery .path.route-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: v6-reveal 1.25s cubic-bezier(0.25, 0.55, 0.45, 1) forwards;
+}
+
+.v6-map.is-discovery .discovery-pin {
+  animation: v6-pin 0.35s 0.95s both;
+}
+
+@keyframes v6-reveal {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes v6-pin {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.v6-map [role="button"] {
+  cursor: pointer;
+}
+
+.v6-eyebrow {
+  margin: 0;
+  color: #4d2d66;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.2px;
+}
+
+.walk-thumb-art {
+  object-fit: cover;
+}
+
+.bird-video {
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #253a23;
+}
+
+.v6-place {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+}
+
+.v6-place-back {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: #2224;
+}
+
+.v6-place-card {
+  position: absolute;
+  right: 8px;
+  bottom: 14px;
+  left: 8px;
+  max-height: 650px;
+  min-height: 240px;
+  overflow: auto;
+  border: 1px solid #bdb9aa;
+  border-radius: 32px;
+  background: #faf8ed;
+  padding: 12px 23px 25px;
+}
+
+.v6-handle {
+  width: 32px;
+  height: 4px;
+  margin: 0 auto 11px;
+  border-radius: 5px;
+  background: #c9c1b1;
+}
+
+.v6-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #141611;
+  font-size: 24px;
+}
+
+.v6-place-card h2 {
+  margin: 12px 0 5px;
+  color: #141611;
+  font-family: var(--font-hand);
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+
+.v6-kind {
+  margin: 0;
+  color: #777368;
+  font-size: 12px;
+}
+
+.v6-hero {
+  width: 100%;
+  height: 205px;
+  margin: 10px 0 5px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.v6-strip {
+  display: flex;
+  gap: 7px;
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.v6-strip button {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.v6-strip img {
+  width: 59px;
+  height: 49px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.v6-strip button.current img {
+  outline: 2px solid #4d2d66;
+  outline-offset: -2px;
+}
+
+.v6-place-card p:not(.v6-kind) {
+  margin-top: 12px;
+  color: #141611;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.v6-buzzline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v6-buzzline .walk-buzz {
+  flex: 1;
+}
+
+.v6-mute {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  background: none;
+  color: #4d2d66;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.v6-place-go {
+  margin-top: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v6-map.is-discovery .path.route-draw {
+    stroke-dashoffset: 0;
+  }
+
+  .v6-map.is-discovery .discovery-pin {
+    opacity: 1;
+  }
+}
