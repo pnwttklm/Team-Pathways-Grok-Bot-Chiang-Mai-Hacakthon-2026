@@ -6,6 +6,7 @@ import {
   ConversationProvider,
   useConversation,
 } from "@elevenlabs/react";
+import { BirdScreen } from "@/components/BirdScreen";
 import {
   api,
   type Evidence,
@@ -530,6 +531,23 @@ function AppShell() {
     setScreen("future");
   }
 
+  function leaveBird(remember: boolean) {
+    if (remember) {
+      try {
+        window.localStorage.setItem("pathways-pause", "1");
+      } catch {
+        showToast("Could not keep this moment on this device.");
+        return;
+      }
+      showToast("A quiet moment, remembered");
+    }
+    // Same exit as the prototype showDesign(): the walk returns with the look card,
+    // whose next control opens Wonder. Nothing is written to the journal.
+    setLater(false);
+    setWalkCard("look");
+    setScreen("walk");
+  }
+
   const navVisible = !["splash", "save", "future", "pause", "wander", "walk"].includes(screen);
   const activeTab =
     screen === "wonder" || screen === "story" ? 1 : screen === "memory" || screen === "detail" ? 2 : 0;
@@ -1021,35 +1039,11 @@ function AppShell() {
       ) : null}
 
       {screen === "pause" ? (
-        <section className="min-h-dvh bg-paper px-5 pt-[60px] pb-10">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("walk")}>
-            ‹
-          </button>
-          <p className="mt-4 text-[12px] font-[550] text-purple">wonder · a little pause</p>
-          <h1 className="mt-3 font-hand text-[29px] font-medium text-purple">listen for a moment.</h1>
-          <div className="mt-4 flex h-72 items-end rounded-[5px] bg-[#253a23] p-4 text-paper">
-            <p className="text-[15px] leading-[1.5]">Phone down. No recording. Just the street you are already on.</p>
-          </div>
-          <div className="mt-4 flex items-center gap-3">
-            <Orb />
-            <strong>Buzz</strong>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.5] text-purple">
-            Nothing to look up. Nothing to rush towards. When you are ready, keep the feeling or continue the walk.
-          </p>
-          <PrimaryButton
-            onClick={() => setScreen("save")}
-          >
-            Keep this moment
-          </PrimaryButton>
-          <button
-            type="button"
-            className="mt-2 min-h-11 w-full rounded-chip border border-line text-[13px] text-purple"
-            onClick={() => setScreen("walk")}
-          >
-            Continue our walk
-          </button>
-        </section>
+        <BirdScreen
+          onBack={() => leaveBird(false)}
+          onContinue={() => leaveBird(false)}
+          onKeep={() => leaveBird(true)}
+        />
       ) : null}
 
       {screen === "memory" ? (

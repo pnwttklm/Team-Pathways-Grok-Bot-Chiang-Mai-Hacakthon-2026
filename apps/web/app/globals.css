@@ -613,6 +613,154 @@ body {
   outline-offset: 3px;
 }
 
+/* Bird screen (v2 quiet pause, section #bird). Shared file so the well,
+   orb and buttons stay on the theme tokens. The well colour is the ref's
+   empty <video> backdrop; it is not a theme token. */
+.bird {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  padding: 60px 20px calc(30px + env(safe-area-inset-bottom));
+}
+
+.bird-back {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-glass);
+  background: var(--color-glass);
+  box-shadow: 0 2px 12px #423b2512, inset 0 1px 1px #fff;
+  color: var(--color-ink);
+  font-size: 22px;
+  line-height: 1;
+  padding: 0;
+  backdrop-filter: blur(18px);
+}
+
+.bird-eyebrow {
+  margin: 18px 0 0;
+  color: var(--color-purple);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.2px;
+}
+
+.bird h1 {
+  margin: 12px 0;
+  color: var(--color-ink);
+  font-family: var(--font-hand);
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+  line-height: 1.08;
+}
+
+.bird-well {
+  display: flex;
+  width: 100%;
+  height: 320px;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #253a23;
+  padding: 16px;
+}
+
+.bird-fallback {
+  margin: 0;
+  color: var(--color-paper);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.bird-fallback strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-green);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.bird-buzz {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 15px 0 9px;
+}
+
+.bird-buzz strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bird-orb {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  place-items: center;
+  border: 1.8px solid var(--color-purple);
+  border-radius: 47% 52% 48% 45%;
+  background: var(--color-green);
+  color: var(--color-purple);
+  font-size: 27px;
+  line-height: 1;
+  transform: rotate(-6deg);
+}
+
+.bird-copy {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.bird-keep,
+.bird-continue {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bird-keep {
+  margin-top: 15px;
+  border: 1.8px solid #24231e;
+  border-radius: 48% 45% 43% 49% / 48% 54% 46% 52%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-purple);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  padding: 10px 14px;
+}
+
+.bird-keep:hover {
+  background: var(--color-green);
+}
+
+.bird-continue {
+  margin-top: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--color-purple);
+  font-size: 12px;
+  padding: 10px 14px;
+}
+
+.bird button:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
