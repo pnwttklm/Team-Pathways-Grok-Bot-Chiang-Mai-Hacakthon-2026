@@ -47,6 +47,8 @@ export default function WonderScreen({
   photo,
   asking,
   askError,
+  pill,
+  placeLabel,
   onPhoto,
   onBack,
   onMemories,
@@ -56,6 +58,8 @@ export default function WonderScreen({
   photo: string | null;
   asking: boolean;
   askError: string | null;
+  pill: string;
+  placeLabel: string | null;
   onPhoto: (dataUrl: string) => void;
   onBack: () => void;
   onMemories: () => void;
@@ -153,35 +157,41 @@ export default function WonderScreen({
     cameraError ||
     (cameraState === "requesting"
       ? "Asking for the camera…"
-      : cameraState === "live" && !photo
+      : cameraState === "live"
         ? "Camera is on. Tap the shutter to capture."
         : !photo
           ? "Tap the shutter for the camera, or upload a photo."
           : null);
+
+  const needsUpload = cameraState === "denied" || cameraState === "unavailable";
 
   const shutterLabel = cameraState === "live" ? "Capture photo" : "Turn on camera";
 
   return (
     <section className="wonder">
       <div className="wonder-view">
-        <video ref={videoRef} className="wonder-media" playsInline muted autoPlay hidden={cameraState !== "live" || !!photo} />
-        {photo ? (
+        <video ref={videoRef} className="wonder-media" playsInline muted autoPlay hidden={cameraState !== "live"} />
+        {photo && cameraState !== "live" ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt="Photo you captured" className="wonder-media" />
+          <img
+            src={photo}
+            alt={placeLabel ? `${placeLabel}, Chiang Mai` : "Photo you captured"}
+            className="wonder-media"
+          />
         ) : null}
       </div>
       <div className="wonder-top">
         <button type="button" className="wonder-back" aria-label="Back to the walk" onClick={onBack}>
           ‹
         </button>
-        <div className="wonder-pill">◉&nbsp;&nbsp;Photo view</div>
+        <div className="wonder-pill">{pill}</div>
         <button type="button" className="wonder-back" aria-label="Memories" onClick={onMemories}>
           ☆
         </button>
       </div>
       <div className="wonder-frame">
         {status ? <p className="wonder-status">{status}</p> : null}
-        <span className="wonder-label">not identified yet</span>
+        <span className="wonder-label">{placeLabel || "not identified yet"}</span>
       </div>
       <div className="wonder-controls">
         <div className="wonder-card">
@@ -209,9 +219,13 @@ export default function WonderScreen({
           {askError ? <p className="wonder-error">{askError}</p> : null}
         </div>
         <div className="wonder-shutter-row">
-          <button type="button" className="wonder-upload" onClick={() => fileRef.current?.click()}>
-            Upload
-          </button>
+          {needsUpload ? (
+            <button type="button" className="wonder-upload" onClick={() => fileRef.current?.click()}>
+              Upload
+            </button>
+          ) : (
+            <span aria-hidden />
+          )}
           <button type="button" className="wonder-shutter" aria-label={shutterLabel} onClick={onShutter} />
           <span aria-hidden />
         </div>
