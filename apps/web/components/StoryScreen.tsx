@@ -26,6 +26,7 @@ export default function StoryScreen({
   onRemember,
   onWander,
   onMemory,
+  voiceControl,
 }: {
   photo: string | null;
   paragraphs: string[];
@@ -39,12 +40,13 @@ export default function StoryScreen({
   onRemember: () => void;
   onWander: () => void;
   onMemory: () => void;
+  voiceControl?: { label: string; status: string | null; onClick: () => void };
 }) {
   return (
     <section className="v6-story">
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo} alt="Wat Phra Singh, Chiang Mai" className="v6-story-photo" />
+        <img src={photo} alt="Photo discussed with Buzz" className="v6-story-photo" />
       ) : (
         <div className="v6-story-photo v6-story-empty" />
       )}
@@ -62,7 +64,8 @@ export default function StoryScreen({
           <span className="v6-eyebrow">Wonder</span>
         </div>
         <h1>a little golden discovery.</h1>
-        {fallback ? <p className="v6-fallback-label">Buzz fallback</p> : null}
+        {fallback ? <p className="v6-fallback-label">Buzz fallback · prototype story</p> : null}
+        {!fallback && paragraphs.length > 0 && !sources.length ? <p className="v6-note">No live source</p> : null}
         {asking && paragraphs.length === 0 ? <p className="v6-copy">Asking Buzz…</p> : null}
         {paragraphs.map((paragraph, index) => (
           <p key={`${index}-${paragraph.slice(0, 24)}`} className="v6-copy">
@@ -88,7 +91,9 @@ export default function StoryScreen({
           <button type="button" className="v6-chip" onClick={onMap}>
             Show on map
           </button>
+          {voiceControl ? <button type="button" className="v6-chip" onClick={voiceControl.onClick}>{voiceControl.label}</button> : null}
         </div>
+        {voiceControl?.status ? <p className="v6-note" role="status">{voiceControl.status}</p> : null}
         <button type="button" className="v6-primary" onClick={onRemember}>
           {"☆ \u00a0 Remember this moment"}
         </button>
