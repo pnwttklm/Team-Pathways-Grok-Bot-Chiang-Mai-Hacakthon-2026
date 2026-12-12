@@ -1,0 +1,7 @@
+{
+  "name": "pathways",
+  "private": true,
+  "dependencies": {
+    "convex": "1.51.2"
+  }
+}

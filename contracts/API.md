@@ -21,6 +21,8 @@ Keys stay server-side. Responses never include provider secrets.
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/api/health` | none | Readiness only. `providers` is booleans, never values. |
+| POST | `/api/places/search` | none | Nominatim place search. User-Agent set by FastAPI. |
+| POST | `/api/routes/plan` | none | OSM walking baseline plus one detour if within extra minutes. |
 | POST | `/api/routes/score` | journey or later D6 | Rank baseline vs detour. |
 | POST | `/api/journeys` | D6 | Returns `journeyId`. |
 | POST | `/api/events` | D6 | Deterministic policy. Idempotent on `eventId`. |

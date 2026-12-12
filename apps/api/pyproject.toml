@@ -8,6 +8,7 @@ dependencies = [
   "httpx",
   "pydantic",
   "python-dotenv",
+  "pytest",
 ]
 
 [tool.vercel]

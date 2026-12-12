@@ -4,7 +4,7 @@ globs: apps/web/**/*.tsx,apps/web/**/*.css,apps/web/components/**,apps/web/app/*
 alwaysApply: false
 ---
 
-Source of truth: docs/design-ref-v4.html (V4; do not read it whole). Read docs/design-ref.stripped.html or docs/design-ref-v4.stripped.html (images removed). Full token table, component list and screen-to-package map are in README.md (Design system). Poon or the design lead overrides this file. V4 keeps the same paper/purple/green tokens; last-layer extras: wander sheet padding-bottom 90px, mapinput 17px, route time 12px, walk/story/future sheet paragraphs and save Buzz row copy in purple, place card min-height 240px. Wander shows two modes: Fast Track and Hidden Discoveries.
+Source of truth: docs/design-ref-v7.stripped.html (V7 Cozy Cafe Shop; do not read the full HTML). Read the stripped file (images removed). V7 keeps the paper, purple, and green tokens. Wander opens on the direct walk: headline “straight to lunch.”, one “Fastest route” row, and “Explore with Buzz” reveals “the interesting way.” with “Your pathway”. The direct line is #777a83; the discovery line stays purple. Do not ship the reference video or photos. Full token table, component list and screen-to-package map are in README.md (Design system). Poon or the design lead overrides this file. V4 keeps the same paper/purple/green tokens; last-layer extras: wander sheet padding-bottom 90px, mapinput 17px, route time 12px, walk/story/future sheet paragraphs and save Buzz row copy in purple, place card min-height 240px. V7 Wander starts on the fastest route; Explore with Buzz reveals the pathway.
 
 Cascade warning: the HTML has three stacked style layers. The first (dark glass, accent green on near-black) is superseded. The last layer wins: warm paper background, ink text, purple brand, green accent, handwritten headings. Implement the last layer.
 
@@ -17,7 +17,7 @@ Tokens (final layer):
 - Glass: paper at about 85% opacity (#faf8ed d9), backdrop blur 18px, 1px border white at about 63% (#ffffffa0)
 - Motion: screen change fade 0.24s ease with 8px rise; disable under prefers-reduced-motion
 
-Components (names from the ref): Phone frame, Screen, StatusBar, Glass, Sheet with Handle, TopBar (glass), BackButton, PrimaryButton, Chip, RouteRow (Dot, title, subtitle, time and distance; selected has purple underline), BottomNav (Wander, Wonder, Remember tabs, hidden on splash, save and future), BuzzRow with Orb, Eyebrow, Muted, MemoryPhoto, Field (underline text area), Toast, PlacePanel, MapDoodle landmark icons, Wordmark, MapInput, Shutter, CameraControls.
+Components (names from the ref): Phone frame, Screen, StatusBar, Glass, Sheet with Handle, TopBar (glass), BackButton, PrimaryButton, Chip, RouteRow (Dot, title, subtitle, time and distance; selected has purple underline), BottomNav (Wander, Wonder, Remember tabs, hidden on splash, save, future and the quiet pause), BuzzRow with Orb, Eyebrow, Muted, MemoryPhoto, Field (underline text area), Toast, PlacePanel, MapDoodle landmark icons, Wordmark, MapInput, Shutter, CameraControls. V5 journal is a two-column grid. The quiet pause is a paper screen with no embedded video.
 
 Rules:
 - Match the tokens and layout of the ref. Do not hard-code hex values in components; use the Tailwind theme names from README.md. If a needed token is missing, add it to the theme and tell Poon.

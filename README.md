@@ -19,7 +19,7 @@ Core demo: one continuous journey: choose destination, choose detour, proactive 
 ## Decisions (Poon, override earlier recommendations)
 | Area | Decision |
 |---|---|
-| Stack | Keep Next.js + TypeScript + Tailwind (PWA, MapKit JS) + FastAPI (Python) + Convex |
+| Stack | Next.js + TypeScript + Tailwind PWA + FastAPI (Python) + Convex. Poon replaced Apple MapKit JS with OpenStreetMap on 12 Dec 2026 because the free MapKit path did not work. |
 | Memory | Real semantic search: embeddings plus Convex vector search. Embedding provider chosen in spike A (see D1) |
 | Voice | ElevenLabs Conversational AI with Grok as custom LLM, served by FastAPI. Labelled fallback kept |
 | Hosting | Vercel over HTTPS. Public deploy needs Poon's approval first |
@@ -40,8 +40,8 @@ Core demo: one continuous journey: choose destination, choose detour, proactive 
 
 All requested capabilities stay in target scope; P1 and P2 are not promised for the three-hour demo. Never fake a successful integration.
 
-## Design system (from docs/design-ref-v4.html)
-Source: the design lead's mockup V4 (`docs/design-ref-v4.html`, from `Pathways_V4.html`). Same 375x812 phone frames and paper/purple/green last layer as V3. Agents must read `docs/design-ref.stripped.html` or `docs/design-ref-v4.stripped.html` (images removed). Strip command: `python3` replace of `data:*;base64,...` with `data:...B64...`. V3 files remain in `docs/design-ref.html` for history. UI follows V4.
+## Design system (from docs/design-ref-v5.stripped.html)
+Source: the design lead's mockup V5 (`docs/design-ref-v5.stripped.html`, from `Pathways_V5.html`). The full HTML is image-heavy and is not copied into the repo. Same paper, purple and green last layer. Agents must read `docs/design-ref.stripped.html` or `docs/design-ref-v5.stripped.html` (images removed). V5 adds a quiet pause and a two-column memory journal. Do not ship the reference video or photos. UI follows V5.
 
 V4 demo journey placeholders (not product facts): Tha Phae Gate to Khao Soi Khun Yai; stops illustrated as coffee, Design Week, Wat Phra Singh. Real names, dates and copy must come from sources. Wander shows two route rows: Fast Track and Hidden Discoveries. Last-layer extras: wander sheet padding-bottom 90px; map input 17px; route time 12px; walk/story/future sheet paragraphs and save Buzz copy in purple; place card min-height 240px. Map in the mock is an illustrative old-city grid labelled "Illustrative route · not live navigation"; the product map remains MapKit JS.
 
@@ -145,7 +145,7 @@ Responsibilities
 ## Providers
 | Provider | Used for | Verified from docs | Unverified or open | Docs |
 |---|---|---|---|---|
-| Apple MapKit JS | Map, search, walking directions | Directions request has a transportType; TransportType includes Walking; default is Automobile. Directions can request alternate routes and ETAs to up to 10 destinations from one start. Token is created in the Apple Developer account, domain-restricted or signed dynamically. Loader: @apple/mapkit-loader load({token, libraries}) | Chiang Mai walking coverage. Exact JS access path for the Walking constant. Wildcard domains | https://developer.apple.com/documentation/mapkitjs/directionsrequest/transporttype , https://developer.apple.com/documentation/mapkitjs/transporttype , https://developer.apple.com/documentation/mapkitjs/directions , https://developer.apple.com/documentation/mapkitjs/loading-the-latest-version-of-mapkit-js |
+| OpenStreetMap | Map, search, walking directions | Map display: OpenFreeMap style `https://tiles.openfreemap.org/styles/bright` in MapLibre GL JS. No API key. Attribution stays visible: OpenFreeMap, OpenMapTiles, OpenStreetMap. Nominatim `/search?format=jsonv2` needs an identifying User-Agent and at most 1 request/second. Walking routes: FOSSGIS OSRM `https://routing.openstreetmap.de/routed-foot/route/v1/foot/{lon},{lat};...` with `overview=full&geometries=geojson`. | FOSSGIS, OSMF and OpenFreeMap are best-effort. Apple MapKit JS is no longer the map provider. | https://openfreemap.org/quick_start/ , https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/ , https://operations.osmfoundation.org/policies/nominatim/ , https://nominatim.org/release-docs/latest/api/Search/ , https://routing.openstreetmap.de/about.html , https://project-osrm.org/docs/v5.24.0/api/#route-service |
 | xAI Grok | Reasoning, image understanding, LLM behind Buzz and voice | Base URL https://api.x.ai/v1. Image input as input_image plus input_text parts. /v1/responses is primary; /v1/chat/completions is OpenAI-compatible, supports stream (SSE, ends with data: [DONE]) and function tools. GET /v1/models lists models for your key. Image limits: JPEG, PNG, WebP; 25 MiB; https URLs must be public | Which model your key can use; set GROK_MODEL from /v1/models. Runtime credits separate from Grok Build. Latency of reasoning settings for voice | https://docs.x.ai/developers/model-capabilities/images/understanding , https://docs.x.ai/developers/rest-api-reference/inference/chat-completions , https://docs.x.ai/developers/rest-api-reference/inference/models , https://docs.x.ai/docs/models |
 | Exa | Evidence retrieval, citations | POST https://api.exa.ai/search with x-api-key; contents.highlights returns excerpts; results carry title and url; SDKs exa-js and exa_py shown in docs | Credits and rate limits; result quality for Old City stops | https://exa.ai/docs/reference/search |
 | Convex | Reactive state, journal, vector search | vectorIndex needs vectorField, dimensions (2 to 4096), optional filterFields; search only in actions via ctx.vectorSearch; returns _id and _score; limit 1 to 256; Convex does not create embeddings. Env vars via npx convex env set. HTTP API and Python client exist | Auth choice (D6). Server-to-Convex trust model | https://docs.convex.dev/search/vector-search , https://docs.convex.dev/production/environment-variables , https://docs.convex.dev/quickstart/nextjs , https://labs.convex.dev/auth/config/anonymous |
@@ -227,6 +227,9 @@ Ran at the event on 12 Dec 2026 after organiser permission:
 - `python3 -m venv apps/api/.venv && apps/api/.venv/bin/pip install -r apps/api/requirements.txt`
 - Local: `apps/api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000` and `pnpm dev --port 3000` in `apps/web`. Next.js rewrites `/api/:path*` to `http://127.0.0.1:8000/api/:path*` when `VERCEL` is unset.
 - `cd apps/web && pnpm lint` and `pnpm typecheck` (`tsc --noEmit`) both exited 0 at 11:29.
+- Map packages: `pnpm remove leaflet @types/leaflet` then `pnpm add maplibre-gl` in `apps/web`. Copy `node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs` to `apps/web/public/maplibre-gl-worker.mjs` so the map worker loads. `@apple/mapkit-loader` was removed after the MapKit decision.
+- `cd apps/api && .venv/bin/pytest -q` → `9 passed in 0.02s` at 11:48.
+- Live OSM check: Nominatim found the demo origin and destination. FOSSGIS foot route returned HTTP 200, `code=Ok`, Fast Track 1770 m / 1418 s. A Hidden Discoveries detour via Trailhead Café added 14.5 min.
 - Vercel project created: `vercel project create pathways`.
 - Production deploy: `vercel deploy --prod --yes --project pathways --logs`. Production URL: `https://pathways-sandy-delta.vercel.app`. Unauthenticated `GET /` and `GET /api/health` returned 200. `vercel curl` also added a Protection Bypass for Automation secret on the project.
 
@@ -264,16 +267,22 @@ Targets (proposed, not measured results): nudge within 5 s of an accepted event,
 Main prize: a coherent Grok-powered agentic experience. Exa: evidence retrieval and citations. Convex: reactive journey state and persistent semantic memory. ElevenLabs: natural conversational voice with Grok behind it. Mexty: adaptive, accessible contextual learning through observe-first prompts and short reflection; no LMS integration unless the track requires it. Confirm eligibility and credits with organisers. Do not claim sponsorship or prize qualification.
 
 ## Known limitations and unverified items
-Implemented so far: Next.js hello-world, FastAPI `/api/health`, local `/api` rewrite, contracts/ frozen for spike A. Local `/` and `/api/health` returned 200 on 12 Dec 2026.
+Implemented on 12 Dec 2026: splash, Wander with OSM map and real walking routes, Hidden Discoveries detour, walk shell, labelled location replay, mute, Wonder photo upload plus Ask Buzz, story sheet with uncertainty, explicit memory save, reload, and keyword recall. Production deploy `dpl_86XREXs5pT1RTBzeEEzK7RprK3mF` is aliased to `https://pathways-sandy-delta.vercel.app`. Unauthenticated `GET /` returned the Pathways page and `GET /api/health` returned 200 with `osm: true`.
+
+Local checks at 11:48:
+- `pnpm lint` and `pnpm typecheck` exited 0.
+- `pytest -q` → 9 passed.
+- Browser smoke on `http://localhost:3000` at a 390×844 viewport: Find pathways showed Fast Track 24 min · 1.8 km and Hidden Discoveries +14.5 min; start walk; Location replay label; Ask Buzz returned an uncertain answer with "No live source"; save and reload listed the reflection.
 
 Spike A provider status:
-- Exa: key present; live search HTTP 402 credits exhausted. Fallback: no nudge without a source. Label: "No live source".
-- xAI, ElevenLabs, MapKit, Convex: keys not present in `.env` at last check. Fallbacks in PLAN.md.
-- Embeddings: no approved paid provider. Keyword / place retrieval only.
-- Public Vercel URL: `https://pathways-sandy-delta.vercel.app`. After the 11:38 redeploy, `/api/health` reports xAI, Exa, ElevenLabs and the LLM shared secret as configured. Production Custom LLM stub: unauthenticated POST 401; authenticated stream 200, `text/event-stream`, reconstructed `pathways-ok`, ends with `data: [DONE]`.
-- Spike A xAI: `GROK_MODEL` chosen from `/v1/models` as `grok-4.20-0309-non-reasoning`. No embedding model on the key.
-- Spike A ElevenLabs: TTS with voice `JBFqnCBsd6RMkjVDRZzb` (from the account voice list) returned 200. Agent created with Custom LLM URL `https://pathways-sandy-delta.vercel.app/api/llm/v1/chat/completions`. `POST /api/voice/session` on production returned 200 with a `wss://` signed URL. A full ElevenLabs conversation turn is still unverified.
-- `.env` currently uses aliases `xai`, `eleven_labs`, `exa_api_key`. FastAPI maps those to the canonical names. Prefer the canonical names in `.env.example`.
-- Phone HTTPS smoke still needs a real device. MapKit token and Convex are still missing.
+- Exa: key present. A live search for Trailhead Café on 12 Dec 2026 returned HTTP 200 with two public results, including `https://www.trailhead.co.th/cafe-3/`. If a later search fails, the label stays "No live source".
+- xAI: key present. `GROK_MODEL` is `grok-4.20-0309-non-reasoning`. Wonder answers from Grok work locally. No embedding model on the key.
+- ElevenLabs: the Pathways Buzz agent uses custom LLM `https://pathways-sandy-delta.vercel.app/api/llm/v1/chat/completions` with chat completions. Production `POST /api/voice/session` returned a conversation token and a signed URL. A streamed custom-LLM request returned SSE ending in `data: [DONE]`. Talk with Buzz is on the walk and story screens. Label if the session fails: "Voice fallback".
+- OpenStreetMap: map style `https://tiles.openfreemap.org/styles/bright` (override with `NEXT_PUBLIC_MAP_STYLE`), search via Nominatim, walking routes via `https://routing.openstreetmap.de/routed-foot`. Attribution stays on the map. Requests are capped at about 1 per second and cached.
+- Convex: production deployment `amicable-lark-813` at `https://amicable-lark-813.convex.cloud`. Memories are owner-scoped and keyword-only. Label: "Convex journal" and "Keyword retrieval, not semantic". If Convex is unreachable, the label falls back to "Local journal; Convex unavailable". Embeddings are still not approved, so there is no vector index.
+- Embeddings: no approved paid provider.
+- Public Vercel URL: `https://pathways-sandy-delta.vercel.app` serves this build. Open that stable domain on the phone. The deployment-specific URL can sit behind Vercel login.
+- `.env` currently uses aliases `xai`, `eleven_labs`, `exa_api_key`. FastAPI maps those to the canonical names.
+- Phone HTTPS smoke still needs a real device and a new production deploy.
 
-Unverified: Chiang Mai walking coverage; MapKit wildcard domains; exact MapKit JS constant path; xAI embeddings; direct ElevenLabs-to-xAI; ElevenLabs request path, auth header and JS option names; whether ElevenLabs tools reach a custom LLM; Deployment Protection versus external callers; Services field names (Beta); Convex Python client auth; pricing of any paid service. V4 still embeds splash and place photos of unverified provenance. Dark and light theme layers still exist in the HTML; implement the last paper layer. Update this section with real results as spikes finish.
+Unverified: FOSSGIS uptime under demo load; Nominatim and tile-policy behaviour on the phone; xAI embeddings; direct ElevenLabs-to-xAI; whether a live ElevenLabs turn reaches Grok through FastAPI; Deployment Protection versus external callers; Services field names (Beta); Convex Python client auth; pricing of any paid service. V4 still embeds splash and place photos of unverified provenance. Dark and light theme layers still exist in the HTML; implement the last paper layer. Update this section with real results as spikes finish.
