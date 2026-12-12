@@ -19,6 +19,10 @@ Open the [Pathways app](https://pathways-sandy-delta.vercel.app) and select **Be
 
 Local rehearsal used a 390 × 844 Chrome viewport and a generated test image. Grok identified the purple shape and answered a follow-up. Convex returned the saved reflection after reload. The test entry was deleted. The café detour through Trailhead Café & Outdoor Shop was 14.5 extra minutes in this rehearsal. Keyword recall is active. Physical phone permissions still need a device check.
 
+Production rehearsal on 12 December at 14:05 Bangkok used deployment `dpl_6tEmErFdnp95eyoztJxMzZaBMAbp`. The HTTPS journey returned a live route via Dollar Coffee (+1.8 minutes), three Exa results, a Grok vision answer, a text follow-up, and Convex save and recall after reload. The isolated test entry was removed. Full-viewport checks passed at 320 × 568, 375 × 812, and 1440 × 900. A separate run exercised the recorded Trailhead café route after a simulated route-service failure.
+
+ElevenLabs transcribed a synthesized spoken test question and returned a relevant reply through the authenticated production FastAPI endpoint. The production read-aloud endpoint returned MP3 audio. Phone microphone acoustics, GPS and camera permissions remain field checks.
+
 Checks run from `apps/web`: `pnpm lint`, `pnpm typecheck`, `pnpm build`. API checks from `apps/api`: `.venv/bin/pytest -q` (11 passed). The build emitted a workspace-root inference warning about the two project lockfiles.
 
 ## Product
@@ -178,14 +182,13 @@ Verified (https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm)
 
 **Can ElevenLabs point straight at xAI?** Both sides document OpenAI-compatible Chat Completions with SSE, so it may work, but neither vendor documents the pairing. Treat it as an unverified 5-minute test, not the plan. It would also bypass Buzz: no journey context, no deterministic policy, no evidence retrieval, no source payload, and the xAI key would sit in ElevenLabs secret storage. **Default: FastAPI proxy.**
 
-**Design (default)**
-1. Browser asks FastAPI POST /api/voice/session for a signed URL or conversation token, then starts the session with the ElevenLabs React SDK. Journey ID and an opaque session token go in as dynamic variables or extra body (D5).
-2. ElevenLabs calls our FastAPI LLM endpoint (path under /api/llm, exact path ElevenLabs appends is TBD; check request logs in spike A and add aliases). The endpoint authenticates the shared secret, resolves the journey, injects Buzz context (route state, nearby verified POIs, interests, mute state, relevant memories), and calls xAI with stream true.
-3. Retrieval (Exa evidence, Convex memories) runs server-side inside the endpoint, so Buzz does not rely on ElevenLabs client or webhook tools reaching the custom LLM (only system tools are documented as passed through). Sources and any proposed action are written to Convex so the UI shows citations reactively.
-4. Save and reroute stay explicit UI confirmations, never model or voice-only actions.
-5. Voice latency: choose a Grok configuration with low latency and use buffer words for slow turns. Cap tool rounds at 3.
+**Implemented voice flow**
 
-**Fallback ladder (labelled in UI):** (a) Custom LLM voice. (b) Grok text answer spoken with ElevenLabs text-to-speech (POST /v1/text-to-speech/:voice_id with xi-api-key; pick the voice from the account's voice list; docs https://elevenlabs.io/docs/api-reference/text-to-speech/convert). (c) Text only with captions. Debug cap for the custom LLM wiring: 10 minutes, then switch.
+1. The browser requests a short-lived token or signed URL from FastAPI and starts the ElevenLabs session. It sends the current place and previous answer as conversation context.
+2. The agent uses the base `https://pathways-sandy-delta.vercel.app/api/llm/v1`. ElevenLabs appends `/chat/completions`. FastAPI authenticates the callback and streams Grok’s response.
+3. Exa retrieval, photo questions, and owned journal lookup use the Wonder endpoint. Save and reroute require explicit UI confirmation.
+
+**Fallback ladder (labelled in UI):** (a) Custom LLM voice. (b) Grok text answer spoken with ElevenLabs text-to-speech (POST /v1/text-to-speech/:voice_id with xi-api-key; use the configured Buzz agent voice; docs https://elevenlabs.io/docs/api-reference/text-to-speech/convert). (c) Text only with captions. Debug cap for the custom LLM wiring: 10 minutes, then switch.
 
 ## Memory: semantic retrieval
 - **xAI embeddings re-check (12 Dec 2026):** docs.x.ai model and API reference pages list chat, image, voice and video models; the Responses, Chat Completions and Models reference pages mention no embeddings endpoint, and the embeddings reference URL returns 404. Third-party sites claim one; not relied on. In spike A call GET /v1/models with the real key; use xAI embeddings only if the key lists an embedding model and its docs confirm dimension.
@@ -280,7 +283,7 @@ Targets (proposed, not measured results): nudge within 5 s of an accepted event,
 Main prize: a coherent Grok-powered agentic experience. Exa: evidence retrieval and citations. Convex: reactive journey state and persistent semantic memory. ElevenLabs: natural conversational voice with Grok behind it. Mexty: adaptive, accessible contextual learning through observe-first prompts and short reflection; no LMS integration unless the track requires it. Confirm eligibility and credits with organisers. Do not claim sponsorship or prize qualification.
 
 ## Known limitations and unverified items
-Implemented on 12 Dec 2026: splash, Wander with OSM map and real walking routes, Hidden Discoveries detour, walk shell, labelled location replay, mute, Wonder photo upload plus Ask Buzz, story sheet with uncertainty, explicit memory save, reload, and keyword recall. Production deploy `dpl_86XREXs5pT1RTBzeEEzK7RprK3mF` is aliased to `https://pathways-sandy-delta.vercel.app`. Unauthenticated `GET /` returned the Pathways page and `GET /api/health` returned 200 with `osm: true`.
+Implemented on 12 Dec 2026: splash, Wander with OSM map and real walking routes, Hidden Discoveries detour, walk shell, labelled location replay, mute, Wonder photo upload plus Ask Buzz, story sheet with uncertainty, explicit memory save, reload, and keyword recall. Production deploy `dpl_6tEmErFdnp95eyoztJxMzZaBMAbp` is aliased to `https://pathways-sandy-delta.vercel.app`. Unauthenticated `GET /` returned the Pathways page and `GET /api/health` returned 200 with `osm: true`.
 
 Local checks at 11:48:
 - `pnpm lint` and `pnpm typecheck` exited 0.
@@ -296,6 +299,6 @@ Spike A provider status:
 - Embeddings: no approved paid provider.
 - Public Vercel URL: `https://pathways-sandy-delta.vercel.app` serves this build. Open that stable domain on the phone. The deployment-specific URL can sit behind Vercel login.
 - `.env` currently uses aliases `xai`, `eleven_labs`, `exa_api_key`. FastAPI maps those to the canonical names.
-- Phone HTTPS smoke still needs a real device and a new production deploy.
+- Production HTTPS passed the mobile-browser rehearsal. Physical phone permissions remain unverified.
 
-Unverified: FOSSGIS uptime under demo load; Nominatim and tile-policy behaviour on the phone; xAI embeddings; direct ElevenLabs-to-xAI; whether a live ElevenLabs turn reaches Grok through FastAPI; Deployment Protection versus external callers; Services field names (Beta); Convex Python client auth; pricing of any paid service. V4 still embeds splash and place photos of unverified provenance. Dark and light theme layers still exist in the HTML; implement the last paper layer. Update this section with real results as spikes finish.
+Unverified: FOSSGIS uptime under demo load; Nominatim and tile-policy behaviour on the phone; xAI embeddings; direct ElevenLabs-to-xAI; Deployment Protection versus external callers; Services field names (Beta); Convex Python client auth; pricing of any paid service. V4 still embeds splash and place photos of unverified provenance. Dark and light theme layers still exist in the HTML; implement the last paper layer. Update this section with real results as spikes finish.
