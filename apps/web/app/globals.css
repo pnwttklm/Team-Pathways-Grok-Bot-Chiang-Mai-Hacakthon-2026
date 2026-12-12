@@ -2033,6 +2033,7 @@ body {
 }
 
 .html-demo .wander-top .demo-map-toggle { position: absolute; top: 0; right: 0; }
+.html-demo .wander > .absolute > .v6-map { transform: translateY(24px); }
 .html-demo .walk-top .demo-map-toggle { flex: none; }
 .demo-street-map { position: absolute; inset: 202px 0 calc(min(32dvh, 260px)) 0; background: var(--color-paper); }
 .walk .demo-street-map { inset-block: 122px min(48dvh, 365px); }

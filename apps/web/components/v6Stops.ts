@@ -30,6 +30,15 @@ export const V6_STOPS: V6Stop[] = [
     action: "wonder",
   },
   {
+    id: 2,
+    title: "wat phra singh",
+    kind: "heritage & architecture",
+    photos: [9],
+    copy: "Take a closer look at the golden chedi and the elephant at its base.",
+    primary: "Wonder with Buzz ↗",
+    action: "wonder",
+  },
+  {
     id: 3,
     title: "tha phae gate",
     kind: "where our walk began",
@@ -46,6 +55,15 @@ export const V6_STOPS: V6Stop[] = [
     copy: "Two bowls of khao soi, crispy noodles and iced drinks. A delicious ending.",
     primary: "back to our walk",
     action: "close",
+  },
+  {
+    id: 5,
+    title: "a quiet little lane",
+    kind: "a moment of birdsong",
+    photos: [12],
+    copy: "A green corner of Chiang Mai. A chance to slow down.",
+    primary: "Listen to the birds ↗",
+    action: "bird",
   },
   {
     id: 6,

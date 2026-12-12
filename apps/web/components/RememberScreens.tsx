@@ -3,13 +3,13 @@
 import type { MemoryRecord } from "@/lib/api";
 
 const SAMPLE_TILES = [
-  { src: "/v6/img02.jpeg", label: "where we began" },
-  { src: "/v6/img03.jpeg", label: "coffee first" },
-  { src: "/v6/img14.jpeg", label: "a moment to breathe" },
-  { src: "/v6/img08.jpeg", label: "a little inspiration" },
-  { src: "/v6/img11.jpeg", label: "golden light" },
-  { src: "/v6/img12.jpeg", label: "a delicious ending" },
-  { src: "/v6/img13.jpeg", label: "things we noticed" },
+  { src: "/v6/img02.jpeg", label: "where we began", stop: 3 },
+  { src: "/v6/img03.jpeg", label: "coffee first", stop: 0 },
+  { src: "/v6/img14.jpeg", label: "a moment to breathe", stop: 5 },
+  { src: "/v6/img08.jpeg", label: "a little inspiration", stop: 1 },
+  { src: "/v6/img11.jpeg", label: "golden light", stop: 2 },
+  { src: "/v6/img12.jpeg", label: "a delicious ending", stop: 4 },
+  { src: "/v6/img13.jpeg", label: "things we noticed", stop: 6 },
 ] as const;
 
 const SAMPLE_FUTURE =
@@ -75,6 +75,7 @@ export function MemoryScreen({
   onFind,
   onOpenDetail,
   onFuture,
+  onTripStop,
   onNavigate,
 }: {
   memories: MemoryRecord[];
@@ -84,6 +85,7 @@ export function MemoryScreen({
   onFind: () => void;
   onOpenDetail: (memory: MemoryRecord | null) => void;
   onFuture: () => void;
+  onTripStop?: (stop: number) => void;
   onNavigate: (target: "wander" | "wonder" | "memory") => void;
 }) {
   const filled = memories.length > 0;
@@ -160,6 +162,20 @@ export function MemoryScreen({
             </button>
           </>
         )}
+        {onTripStop && !showSample ? (
+          <>
+            <h2>Photos from the Chiang Mai trip</h2>
+            <div className="v6-journal">
+              {SAMPLE_TILES.map(({ src, label, stop }) => (
+                <button key={stop} type="button" onClick={() => onTripStop(stop)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" loading="lazy" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
       <RememberNav active="memory" onNavigate={onNavigate} />
     </section>

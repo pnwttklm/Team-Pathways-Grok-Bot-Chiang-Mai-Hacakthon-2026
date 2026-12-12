@@ -347,6 +347,7 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
   }, [screen]);
 
   const stops: Record<string, number> = { cafe: 0, design: 1, gate: 3, khao: 4, sign: 6 };
+  if (htmlDemo) stops.temple = 2;
   if (scene && scene !== appliedScene) {
     setAppliedScene(scene);
     if (scene === "splash") setScreen("splash");
@@ -360,7 +361,7 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
   }
 
   function openPlace(id: number) {
-    if (id === 2) {
+    if (id === 2 && !htmlDemo) {
       setPlaceId(null);
       setScreen("wonder");
       return;
@@ -690,7 +691,9 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
     setScreen("walk");
   }
 
-  const placeStop = placeId === null || (screen !== "wander" && screen !== "walk") ? null : v6Stop(placeId);
+  const placeStop = placeId !== null && (screen === "wander" || screen === "walk" || (htmlDemo && screen === "memory"))
+    ? v6Stop(placeId)
+    : null;
   const closingLink = useClosingLink();
   const showClosing = screen === "closing" || closingLink;
   const navVisible = ![
@@ -1109,6 +1112,7 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
             setScreen("detail");
           }}
           onFuture={() => void openFuture()}
+          onTripStop={htmlDemo ? openPlace : undefined}
           onNavigate={(target) => {
             if (target === "memory") openMemory(false);
             else setScreen(target);
@@ -1183,9 +1187,22 @@ function AppShell({ htmlDemo }: { htmlDemo: boolean }) {
           stop={placeStop}
           onClose={() => setPlaceId(null)}
           onPrimary={() => {
+            if (htmlDemo && placeStop.id === 1) {
+              openPlace(2);
+              return;
+            }
             const action = placeStop.action;
             setPlaceId(null);
-            if (action === "wonder") setScreen("wonder");
+            if (action === "wonder") {
+              if (htmlDemo && placeStop.id === 2) {
+                setPhoto(TEMPLE_PHOTO);
+                setAnswer(null);
+                setAnswerFallback(false);
+                setMore(null);
+                setAskError(null);
+              }
+              setScreen("wonder");
+            }
             if (action === "bird") setScreen("pause");
           }}
         />
