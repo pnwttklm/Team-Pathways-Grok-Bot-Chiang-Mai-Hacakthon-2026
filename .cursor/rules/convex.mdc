@@ -1,0 +1,15 @@
+---
+description: Convex schema, functions, auth and vector search conventions for the convex directory.
+globs: convex/**
+alwaysApply: false
+---
+
+- Tables per README.md: users, journeys, places, evidence, discoveries, events. Indexes on owner, journey and place.
+- Vector index on discoveries: vectorField holds v.array(v.float64()); dimensions must equal the output size of the embedding model chosen in spike A. Set it before the first schema push. Allowed range is 2 to 4096; filterFields includes the owner. Changing it later means re-embedding every row.
+- Vector search runs only inside actions (ctx.vectorSearch), returns IDs and scores only. Load documents afterwards with an internal query. Embedding calls also happen in actions. Store the embedding model name and dimension with each row.
+- Ownership: derive the owner from the authenticated identity in every public query, mutation and action. Never trust an owner or user ID sent in arguments. Public functions are callable by anyone with the deployment URL.
+- Use internal functions for anything only the server should call.
+- Explicit save, edit and delete only. No automatic emotional inference. Strip photo metadata where feasible. Store photos via Convex file storage with owner-checked URLs.
+- Events table keeps minimal data and short retention. No raw continuous location.
+- If no embedding provider is confirmed, do not create a fake semantic index. Use labelled tag or place retrieval and say so in the UI.
+- Secrets (embedding key) go in Convex environment variables, never in code.

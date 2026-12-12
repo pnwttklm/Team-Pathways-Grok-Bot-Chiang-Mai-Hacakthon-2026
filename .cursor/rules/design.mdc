@@ -1,0 +1,28 @@
+---
+description: Pathways design system extracted from docs/design-ref.html (tokens, components, screens). Applies to all UI, component and style files.
+globs: apps/web/**/*.tsx,apps/web/**/*.css,apps/web/components/**,apps/web/app/**,apps/web/tailwind.config.*,apps/web/postcss.config.*
+alwaysApply: false
+---
+
+Source of truth: docs/design-ref-v4.html (V4; do not read it whole). Read docs/design-ref.stripped.html or docs/design-ref-v4.stripped.html (images removed). Full token table, component list and screen-to-package map are in README.md (Design system). Poon or the design lead overrides this file. V4 keeps the same paper/purple/green tokens; last-layer extras: wander sheet padding-bottom 90px, mapinput 17px, route time 12px, walk/story/future sheet paragraphs and save Buzz row copy in purple, place card min-height 240px. Wander shows two modes: Fast Track and Hidden Discoveries.
+
+Cascade warning: the HTML has three stacked style layers. The first (dark glass, accent green on near-black) is superseded. The last layer wins: warm paper background, ink text, purple brand, green accent, handwritten headings. Implement the last layer.
+
+Tokens (final layer):
+- paper #faf8ed (background, sheets, glass base) | ink #141611 | ink-2 #302c31 | body-2 #49434a | muted #777368
+- purple #4d2d66 (brand: eyebrows, route line, primary text, selected, wordmark) | green #bbf195 (accent: orb, pins, route halo, primary hover)
+- walk-bar #151712 (active-walk top bar, text paper) | line #bdb6a7 | line-soft #a8a59655 | line-sheet #c4c0b2
+- Radii: sheet 28px 30px 0 0; glass card 24px; nav 26px; chip 18px; walk top bar 18px; place card 32px; photo 4px; primary button hand-drawn blob (27px 31px 26px 29px / 24px 26px 29px 25px, rotate -0.7deg)
+- Type: headings and handwriting stack 'Bradley Hand','Comic Neue','Comic Sans MS',cursive; body -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif. Sizes: wordmark 32, h1 26-29, h2 21-28, h3 16, body 14-15 (line-height 1.45), muted 12, small 10-11, eyebrow 12 weight 550, primary button 18
+- Glass: paper at about 85% opacity (#faf8ed d9), backdrop blur 18px, 1px border white at about 63% (#ffffffa0)
+- Motion: screen change fade 0.24s ease with 8px rise; disable under prefers-reduced-motion
+
+Components (names from the ref): Phone frame, Screen, StatusBar, Glass, Sheet with Handle, TopBar (glass), BackButton, PrimaryButton, Chip, RouteRow (Dot, title, subtitle, time and distance; selected has purple underline), BottomNav (Wander, Wonder, Remember tabs, hidden on splash, save and future), BuzzRow with Orb, Eyebrow, Muted, MemoryPhoto, Field (underline text area), Toast, PlacePanel, MapDoodle landmark icons, Wordmark, MapInput, Shutter, CameraControls.
+
+Rules:
+- Match the tokens and layout of the ref. Do not hard-code hex values in components; use the Tailwind theme names from README.md. If a needed token is missing, add it to the theme and tell Poon.
+- Build fluid within 320-430 px using safe-area insets. The 375x812 frame in the ref is a prototype frame, not a requirement.
+- Touch targets 44 px minimum (the ref has 38 px back buttons and about 36 px chips; pad them up). Muted text #777368 is 4.44:1 on paper: use it only for 12 px+ secondary text, or darken after asking the design lead. Keep visible focus outlines and captions for voice.
+- Do not copy imagery from the ref. V4 still embeds splash art, a temple photo and one place photo of unverified provenance. Use placeholders or approved original assets. The live map is MapKit JS, not the ref's illustrative SVG. V4 map caption is "Illustrative route · not live navigation".
+- Ref copy is placeholder, not content. Never hard-code the ref's facts, times, distances, place names or the name Woody into the product; all come from real data, sources and user settings. Fixtures must be labelled.
+- Screens the ref lacks (voice session, onboarding, extra-time control, source links, mute, replay label, permission, loading, empty and error states, memory delete): build minimal functional versions with the same tokens and components and list them for the design lead. Do not invent a new visual language.

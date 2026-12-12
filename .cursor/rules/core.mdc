@@ -1,0 +1,13 @@
+---
+description: Pathways core rules. Always loaded; points to AGENTS.md, README.md and PLAN.md.
+alwaysApply: true
+---
+
+- AGENTS.md is the source of truth for mission, non-negotiables, escalation, debug cap and freeze. Read it first. Do not restate it here.
+- README.md holds architecture, decisions, provider doc links and open decisions. PLAN.md holds the timeline, work packages A-G, spike checklist and demo script.
+- Do not begin implementation until Poon confirms organiser permission (eligibility gate).
+- Current work package and clock times come from PLAN.md. Feature stop 14:05, code freeze 14:40, submission 15:00 (Asia/Bangkok). After 14:05 do not add features.
+- Verify before use: if a SDK call, endpoint, flag or model ID is not in the official docs linked in README.md, do not write it. Mark it TBD.
+- Ask Poon before: stack changes, paid services, embedding provider choice, any public deploy.
+- Maximum 10 minutes debugging a blocker, then report and switch to the documented fallback.
+- Never print secrets. UI follows docs/design-ref.html through README.md (Design system) and design.mdc; do not invent palette, fonts or visual style. Never open the full design HTML; use docs/design-ref.stripped.html.

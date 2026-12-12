@@ -1,0 +1,16 @@
+---
+description: Next.js, TypeScript and Tailwind PWA conventions for apps/web, including MapKit JS, geolocation, camera and microphone.
+globs: apps/web/**/*.ts,apps/web/**/*.tsx,apps/web/**/*.css
+alwaysApply: false
+---
+
+- App Router, TypeScript strict, Tailwind. UI appearance follows docs/design-ref.html via design.mdc and the theme tokens in README.md. Use theme names, not raw hex values.
+- Mobile-first PWA over HTTPS only. Camera, microphone and geolocation need a secure context. Foreground use only.
+- Every permission-dependent feature needs denied, unavailable, loading and error states, and a manual fallback: manual origin, text input, photo upload instead of live camera.
+- MapKit JS: load with the loader approach in README.md; the Maps token is a public, domain-restricted identifier (NEXT_PUBLIC_MAPKIT_TOKEN). Keep Apple attribution visible. Never draw a route that did not come from a directions response.
+- Browser talks to FastAPI on the same origin under /api/*. No other secret may reach the client. Never put provider keys in NEXT_PUBLIC_ variables.
+- Location replay: separate, clearly labelled input that feeds the same event path as GPS. Always show a visible "Location replay" label while active.
+- Voice: ElevenLabs React SDK session started with a server-issued signed URL or conversation token. Captions on. Text input always available. Client tools only change what the user sees; never use them to save, authorise or verify anything.
+- Convex client for reactive journey and journal data. Memory save and route change need an explicit user confirm action.
+- Show source links on every nudge and answer. Show uncertainty when evidence is missing.
+- Do not auto-start the camera or microphone. Sampled live camera frames are a P1 stretch, user-enabled only.

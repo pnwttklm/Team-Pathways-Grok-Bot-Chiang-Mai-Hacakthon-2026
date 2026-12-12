@@ -1,0 +1,15 @@
+---
+description: FastAPI and Python conventions for apps/api: contracts, event policy, Buzz orchestrator, provider adapters, Vercel deployment shape.
+globs: apps/api/**/*.py,apps/api/pyproject.toml,vercel.json
+alwaysApply: false
+---
+
+- FastAPI app object named app at the entrypoint configured in vercel.json. Vercel passes the original request path, so every route lives under /api (for example /api/health). Do not assume the prefix is stripped.
+- Typed Pydantic models for every request and response, matching the contracts in README.md. Consistent error codes with a retryable flag. Validate sizes (images capped after compression), reject stale location events, use idempotency keys for events and saves.
+- Deterministic policy in plain Python, unit tested: accuracy filter, 10 s throttle, 100 m POI trigger, 120 s global cooldown, one unsolicited nudge per POI per journey, mute, dedup. The model never overrides access restrictions or policy.
+- One Buzz orchestrator. Structured actions only: silent, nudge, explain, suggest_reroute, connect_memory. Reject unknown IDs and invalid actions. Max 3 tool rounds per turn, timeouts, bounded retries.
+- Provider adapters in their own modules with timeouts and typed results. Provider details and doc links are in README.md; read the providers rule before writing one.
+- Streaming endpoints use StreamingResponse with text/event-stream and end with the done marker the target API requires.
+- Keys from environment only. No secrets in logs. Log action type and latency, not raw location or images.
+- Auth: ElevenLabs calls the LLM endpoint with a shared secret; reject requests without it. Browser calls need a verified journey or user identity. Exact scheme is open decision D6 in README.md.
+- Tests: pytest only for policy, scoring and contract validation unless time allows more. Report only tests you ran.

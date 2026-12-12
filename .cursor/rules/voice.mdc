@@ -1,0 +1,15 @@
+---
+description: Use when working on the ElevenLabs voice session, the custom LLM endpoint in FastAPI, Buzz speech, or the voice fallback.
+alwaysApply: false
+---
+
+Design and doc links are in README.md (Voice). Rules:
+
+- Agent uses Custom LLM in the ElevenLabs agent settings, pointing at our FastAPI endpoint. A custom LLM cannot be used with a Realtime model, so do not choose one.
+- Endpoint must implement the OpenAI Chat Completions streaming shape: Server-Sent Events, each chunk as data: {json}, ending with data: [DONE]. The Responses shape is the alternative; pick one in spike A.
+- The endpoint is Buzz: it injects journey context, runs deterministic policy, calls Exa and Convex retrieval server-side, then streams the Grok reply. Do not depend on ElevenLabs client or webhook tools reaching the custom LLM; only system tools are documented as passed in the tools parameter.
+- Session identity: correlate requests to a journey using dynamic variables or extra body. Exact JavaScript option names are TBD; read the installed SDK types in spike A.
+- Backend issues the signed URL or conversation token. The ElevenLabs API key never reaches the browser.
+- Slow turns: emit a short buffer phrase ending with an ellipsis and a space before the full answer.
+- 10-minute debug cap on the custom LLM wiring. Then switch to the labelled fallback: Grok text reply plus ElevenLabs text-to-speech, or text only. Label it in the UI.
+- No voice cloning of fictional characters. Pick a stock voice via the ElevenLabs voices list; do not invent voice IDs.
