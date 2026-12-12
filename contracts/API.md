@@ -26,7 +26,7 @@ Keys stay server-side. Responses never include provider secrets.
 | POST | `/api/routes/score` | journey or later D6 | Rank baseline vs detour. |
 | POST | `/api/journeys` | D6 | Returns `journeyId`. |
 | POST | `/api/events` | D6 | Deterministic policy. Idempotent on `eventId`. |
-| POST | `/api/wonder` | D6 | Grounded answer. Image cap 2 MB after compression. |
+| POST | `/api/wonder` | D6 | Grounded answer. Optional priorAnswer carries up to 3000 characters of previous context. Optional memoryId recalls one owned entry in that journey without web search. Image cap 2 MB after compression. |
 | POST | `/api/voice/session` | D6 | Signed URL or conversation token. |
 | POST | `/api/llm/v1/chat/completions` | ElevenLabs shared secret | OpenAI Chat Completions SSE. Ends with `data: [DONE]`. Exact ElevenLabs suffix TBD (D5); this is the spike A alias. |
 | POST | `/api/memories` | D6 | Explicit save only. May move to Convex (D6). |

@@ -78,6 +78,8 @@ export type WonderRequest = {
   question: string;
   placeId?: string;
   imageBase64?: string;
+  priorAnswer?: string;
+  memoryId?: string;
 };
 
 export type Evidence = {

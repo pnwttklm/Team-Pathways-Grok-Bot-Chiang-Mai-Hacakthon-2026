@@ -11,3 +11,5 @@
 | Map tiles | 2026-12-12 11:52 | Standard `tile.openstreetmap.org` raster replaced at Poon's request | OpenFreeMap Liberty vector style, OSM data, no API key | OpenFreeMap © OpenMapTiles Data from OpenStreetMap |
 | Exa | 2026-12-12 11:43 | Repeat POST `/search` still HTTP 402 credits exhausted | No nudge text without a source | No live source |
 | Convex | 2026-12-12 11:48 | No Convex deployment in this environment | Server journal keyed by device id, plus browser backup | Local journal; Convex unavailable |
+| ElevenLabs | 2026-12-12 14:05 | Corrected the custom LLM base after the callback returned 404 on a doubled path. Authenticated production callback returned 200 and a spoken fixture received a relevant agent reply | Read aloud with the configured Buzz voice, then text | Voice fallback |
+| Walking route | 2026-12-12 14:06 | Simulated a routing failure in the production browser rehearsal. The user selected the previously verified Trailhead route and received its sourced nudge | Recorded route for the two default endpoints | Recorded café walk · 12 Dec 2026 |
