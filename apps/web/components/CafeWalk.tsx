@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { BirdScreen } from "./BirdScreen";
+import WalkAlbum from "./WalkAlbum";
 import {
   ConversationProvider,
   useConversation,
@@ -620,16 +622,11 @@ function AppShell() {
   return (
     <main className="app-surface relative h-dvh w-full overflow-hidden bg-paper text-ink">
       {screen === "splash" ? (
-        <section className="cafe-splash">
-          <div>
-            <p className="font-hand text-[34px] leading-none tracking-[-1.6px] text-purple">Pathways</p>
-            <h1 className="mt-10 font-hand text-[32px] leading-tight text-purple">Don’t just get there.<br />Be there.</h1>
-            <p className="mt-4 max-w-[18rem] text-[16px] leading-relaxed text-ink-2">
-              Take a walk through Chiang Mai with Buzz. Pick a detour, ask about a detail, and keep what you discover.
-            </p>
+        <section className="cafe-splash" aria-label="Pathways">
+          <div className="v6-splash">
+            <button type="button" className="v6-splash-go" aria-label="Start wandering"
+              disabled={!mounted} onClick={() => setScreen("wander")} />
           </div>
-          <div className="splash-itinerary" aria-hidden="true"><span>Tha Phae Gate</span><span>A coffee stop?</span><span>Khao Soi Khun Yai</span></div>
-          <PrimaryButton disabled={!mounted} onClick={() => setScreen("wander")}>Begin</PrimaryButton>
         </section>
       ) : null}
 
@@ -650,9 +647,10 @@ function AppShell() {
             ) : null}
           </div>
           <div className="wander-top">
-            <p className="wander-wordmark">
-              Pathways<span>.</span>
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="wander-wordmark">Pathways<span>.</span></p>
+              <WalkAlbum />
+            </div>
             <label className="wander-input">
               <button type="button" className="wander-locate" aria-label="Use my location" onClick={locateMe}>
                 ↗
@@ -785,6 +783,7 @@ function AppShell() {
               </p>
               <h3 className="truncate text-[16px]">To {plan?.destination.name}</h3>
             </div>
+            <WalkAlbum />
             <button
               type="button"
               className="min-h-11 px-2 text-[13px] text-purple"
@@ -1055,35 +1054,7 @@ function AppShell() {
       ) : null}
 
       {screen === "pause" ? (
-        <section className="min-h-dvh bg-paper px-5 pt-[60px] pb-10">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("walk")}>
-            ‹
-          </button>
-          <p className="mt-4 text-[12px] font-[550] text-purple">wonder · a little pause</p>
-          <h1 className="mt-3 font-hand text-[29px] font-medium text-purple">listen for a moment.</h1>
-          <div className="mt-4 flex h-72 items-end rounded-[5px] bg-[#253a23] p-4 text-paper">
-            <p className="text-[15px] leading-[1.5]">Phone down. No recording. Just the street you are already on.</p>
-          </div>
-          <div className="mt-4 flex items-center gap-3">
-            <Orb />
-            <strong>Buzz</strong>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.5] text-purple">
-            Nothing to look up. Nothing to rush towards. When you are ready, keep the feeling or continue the walk.
-          </p>
-          <PrimaryButton
-            onClick={() => setScreen("save")}
-          >
-            Keep this moment
-          </PrimaryButton>
-          <button
-            type="button"
-            className="mt-2 min-h-11 w-full rounded-chip border border-line text-[13px] text-purple"
-            onClick={() => setScreen("walk")}
-          >
-            Continue our walk
-          </button>
-        </section>
+        <BirdScreen onBack={() => setScreen("walk")} onContinue={() => setScreen("walk")} onKeep={() => setScreen("save")} />
       ) : null}
 
       {screen === "memory" ? (

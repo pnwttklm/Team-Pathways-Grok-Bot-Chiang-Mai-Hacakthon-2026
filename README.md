@@ -10,7 +10,7 @@ Companion files: AGENTS.md (agent rules), PLAN.md (timeline, work packages, spik
 
 ## Café walk demo
 
-Open the [Pathways app](https://pathways-sandy-delta.vercel.app) and select **Begin**. Wander starts with Tha Phae Gate and Khao Soi Khun Yai. **Explore with Buzz** reveals the routed discovery stop and the extra walking time. **Start wandering** confirms the choice. The app uses the same full-screen interface on phones and desktop.
+Select **Start wandering** on the illustrated opening screen. **Walk album** on Wander and the active walk opens the 15 original Chiang Mai photos and the birdsong recording. Wander starts with Tha Phae Gate and Khao Soi Khun Yai. **Explore with Buzz** reveals the routed discovery stop and the extra walking time. **Start wandering** confirms the choice. The app uses the same full-screen interface on phones and desktop.
 
 1. Walk to the stop or select **Replay location at stop**. The replay sends a labelled event to the normal nudge policy. Open the discovery stop to inspect its source.
 2. Select **Look closer**, upload or capture a photo, and ask a question. Buzz uses Grok vision and Exa excerpts. Use **Talk with Buzz**, **Text follow-up**, or **Read aloud**.
