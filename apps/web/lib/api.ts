@@ -106,10 +106,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  createJourney: (payload: Record<string, unknown>) =>
+  createJourney: (payload: Record<string, unknown>, signal?: AbortSignal) =>
     request<{ journeyId: string }>("/api/journeys", {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     }),
   event: (payload: Record<string, unknown>) =>
     request<{
@@ -120,13 +121,13 @@ export const api = {
       reason: string;
       sources: Evidence[];
     }>("/api/events", { method: "POST", body: JSON.stringify(payload) }),
-  wonder: (payload: Record<string, unknown>) =>
+  wonder: (payload: Record<string, unknown>, signal?: AbortSignal) =>
     request<{
       answer: string;
       sources: Evidence[];
       uncertain: boolean;
       retrievalLabel: string;
-    }>("/api/wonder", { method: "POST", body: JSON.stringify(payload) }),
+    }>("/api/wonder", { method: "POST", body: JSON.stringify(payload), signal }),
   voiceSession: () =>
     request<{ signedUrl?: string; conversationToken?: string }>("/api/voice/session", {
       method: "POST",

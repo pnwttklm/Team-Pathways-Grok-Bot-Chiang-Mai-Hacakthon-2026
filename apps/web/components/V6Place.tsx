@@ -27,7 +27,7 @@ export default function V6Place({
         <p className="v6-kind">{stop.kind}</p>
         {/* Prototype photographs, not generated images. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="v6-hero" alt="Chiang Mai landmark" src={v6Photo(photo)} />
+        <img className="v6-hero" alt={`${stop.title} · trip photo ${index + 1}`} src={v6Photo(photo)} />
         {stop.photos.length > 1 ? (
           <div className="v6-strip">
             {stop.photos.map((item, key) => (
@@ -39,7 +39,7 @@ export default function V6Place({
                 onClick={() => setIndex(key)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={v6Photo(item)} alt={`${stop.title} photograph`} />
+                <img src={v6Photo(item)} alt="" loading="lazy" />
               </button>
             ))}
           </div>

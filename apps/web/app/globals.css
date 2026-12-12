@@ -2020,3 +2020,28 @@ body {
 }
 
 .app-surface .wander-sheet { padding-bottom: max(94px, calc(78px + env(safe-area-inset-bottom))); }
+
+.demo-map-toggle {
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: var(--color-paper);
+  color: var(--color-purple);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.html-demo .wander-top .demo-map-toggle { position: absolute; top: 0; right: 0; }
+.html-demo .wander > .absolute > .v6-map { transform: translateY(24px); }
+.html-demo .walk-top .demo-map-toggle { flex: none; }
+.demo-street-map { position: absolute; inset: 202px 0 calc(min(32dvh, 260px)) 0; background: var(--color-paper); }
+.walk .demo-street-map { inset-block: 122px min(48dvh, 365px); }
+.html-demo .demo-street-map .maplibregl-ctrl-bottom-right { right: 6px; bottom: 4px; }
+.html-demo .walk-sheet { max-height: 54dvh; overflow-y: auto; }
+
+@media (max-height: 690px) {
+  .html-demo .wander-top { top: 24px; }
+  .html-demo .demo-street-map { top: 158px; }
+  .html-demo .walk .demo-street-map { top: 122px; }
+}

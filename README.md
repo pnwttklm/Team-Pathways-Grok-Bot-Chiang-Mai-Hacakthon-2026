@@ -10,6 +10,10 @@ Companion files: AGENTS.md (agent rules), PLAN.md (timeline, work packages, spik
 
 ## Café walk demo
 
+The [HTML-first demo](https://pathways-sandy-delta.vercel.app/demo) follows the V6 Cozy Café prototype, from the illustrated opening through the café and Design Week, birdsong, Wat Phra Singh, the journal and closing. The scene panels and journal gallery use 15 photos from the supplied Chiang Mai trip, resized for the web with camera metadata removed. Tap **Street map** on Wander or the walk to see the previously verified OpenStreetMap walking geometry. **Illustrated map** returns to the prototype’s interactive stops. The fixed demo endpoints use the labelled route recorded on 12 December. Editing the endpoints requests a new route.
+
+For the rehearsed sequence, choose **Explore with Buzz**, start walking, and try **A little pause**. Continue to Design Week or select **Replay café stop** for a sourced location event. At Wat Phra Singh, ask Buzz about the supplied demo photo. Grok analyses it with Exa sources where available. **Tell me more** sends the previous answer as context, and **Talk with Buzz** opens the existing ElevenLabs voice session. If the initial photo question can’t complete within 15 seconds, the supplied temple photo has a labelled prototype story. An uploaded photo gets an error and can be retried. The full walking app is still available at the site root.
+
 Select **Start wandering** on the illustrated opening screen. **Walk album** on Wander and the active walk opens the 15 original Chiang Mai photos and the birdsong recording. Wander starts with Tha Phae Gate and Khao Soi Khun Yai. **Explore with Buzz** reveals the routed discovery stop and the extra walking time. **Start wandering** confirms the choice. The app uses the same full-screen interface on phones and desktop.
 
 1. Walk to the stop or select **Replay location at stop**. The replay sends a labelled event to the normal nudge policy. Open the discovery stop to inspect its source.
