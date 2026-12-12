@@ -16,6 +16,7 @@ import {
   type PlanResponse,
   type RouteLeg,
 } from "@/lib/api";
+import WonderScreen from "@/components/WonderScreen";
 
 const MapCanvas = dynamic(() => import("./MapCanvas"), { ssr: false });
 
@@ -177,30 +178,6 @@ function Orb() {
   );
 }
 
-function compressImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const url = URL.createObjectURL(file);
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("Could not read the photo."));
-        return;
-      }
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const data = canvas.toDataURL("image/jpeg", 0.72);
-      URL.revokeObjectURL(url);
-      resolve(data);
-    };
-    image.onerror = () => reject(new Error("Could not read the photo."));
-    image.src = url;
-  });
-}
-
 function sampleRoute(route: RouteLeg | null, index: number): LatLng | null {
   if (!route?.geometry?.length) return null;
   const clamped = Math.max(0, Math.min(index, route.geometry.length - 1));
@@ -242,9 +219,9 @@ function AppShell() {
   const [later, setLater] = useState(false);
   const [walkCard, setWalkCard] = useState<"quiet" | "look">("quiet");
   const [photo, setPhoto] = useState<string | null>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
   const [question, setQuestion] = useState("What is this, and why is it here?");
   const [answer, setAnswer] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
   const [sources, setSources] = useState<Evidence[]>([]);
   const [asking, setAsking] = useState(false);
   const [reflection, setReflection] = useState("");
@@ -255,9 +232,6 @@ function AppShell() {
   const [textTurn, setTextTurn] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({});
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const planRequest = useRef("");
 
   const conversation = useConversation({
@@ -410,54 +384,55 @@ function AppShell() {
     setScreen("walk");
   }
 
-  async function enableCamera() {
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-    } catch {
-      setCameraError("Camera permission denied. Upload a photo instead.");
-    }
-  }
-
-  async function captureFrame() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) {
-      fileRef.current?.click();
+  async function askBuzz(prompt?: string, options?: { requirePhoto?: boolean }) {
+    const asked = (prompt ?? question).trim();
+    if (!asked) return;
+    if (prompt) setQuestion(prompt);
+    if (options?.requirePhoto && !photo) {
+      setAskError("Take or upload a photo first.");
       return;
     }
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
-    setPhoto(canvas.toDataURL("image/jpeg", 0.72));
-  }
-
-  async function askBuzz() {
-    if (!journeyId) return;
+    if (!journeyId) {
+      const message = "Buzz fallback: start a walk first so Buzz can answer about this photo.";
+      setSources([]);
+      if (screen === "wonder") {
+        setAskError(message);
+        return;
+      }
+      setAnswer(message);
+      return;
+    }
     setAsking(true);
+    setAskError(null);
     try {
       const result = await api.wonder({
         journeyId,
-        question,
+        question: asked,
         placeId: plan?.pois[0]?.id,
         imageBase64: photo || undefined,
       });
-      setAnswer(result.answer);
+      const text = result.answer?.trim() || "";
+      if (!text) {
+        setAskError("Buzz fallback: no answer came back. Nothing was invented.");
+        return;
+      }
+      const labelled = /cannot ground|will not invent/i.test(text)
+        ? `Buzz fallback: ${text}`
+        : result.uncertain && result.sources.length === 0
+          ? `No live source. ${text}`
+          : text;
+      setAnswer(labelled);
       setSources(result.sources);
       setScreen("story");
     } catch (error) {
-      setAnswer(error instanceof Error ? error.message : "Could not ask Buzz.");
+      const raw = error instanceof Error ? error.message : "Could not ask Buzz.";
+      const labelled = /fallback/i.test(raw) ? raw : `Buzz fallback: ${raw}`;
       setSources([]);
+      if (screen === "wonder") {
+        setAskError(labelled);
+        return;
+      }
+      setAnswer(labelled);
       setScreen("story");
     } finally {
       setAsking(false);
@@ -560,7 +535,7 @@ function AppShell() {
 
   const closingLink = useClosingLink();
   const showClosing = screen === "closing" || (closingLink && screen === "splash");
-  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "closing"].includes(
+  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder", "closing"].includes(
     screen,
   );
   const activeTab =
@@ -887,68 +862,27 @@ function AppShell() {
       ) : null}
 
       {screen === "wonder" ? (
-        <section className="relative min-h-dvh bg-[#c7c4b8]">
-          <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" playsInline muted />
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Captured detail" className="absolute inset-0 h-full w-full object-cover" />
-          ) : null}
-          <div className="absolute top-[57px] right-[18px] left-[18px] z-10 flex items-center justify-between">
-            <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("walk")}>
-              ‹
-            </button>
-            <div className="rounded-glass border border-glass-border bg-glass px-3 py-2 text-[12px]">Photo view</div>
-            <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("memory")}>
-              ☆
-            </button>
-          </div>
-          <div className="absolute right-5 bottom-[90px] left-5 z-10">
-            <div className="rounded-glass border border-glass-border bg-glass p-4">
-              <div className="flex items-center gap-3">
-                <Orb />
-                <div>
-                  <strong>Wonder with Buzz</strong>
-                  <p className="text-[12px] text-muted">Curious about something?</p>
-                </div>
-              </div>
-              {cameraError ? <p className="mt-2 text-[12px] text-body-2">{cameraError}</p> : null}
-              <div className="mt-3 flex flex-col gap-2">
-                <Chip onClick={() => void enableCamera()}>Enable camera</Chip>
-                <Chip onClick={() => fileRef.current?.click()}>Upload a photo</Chip>
-                <Chip onClick={() => setQuestion("What is this, and why is it here?")}>
-                  What is this, and why is it here?
-                </Chip>
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  void compressImage(file).then(setPhoto).catch((error: unknown) => {
-                    setCameraError(error instanceof Error ? error.message : "Could not read the photo.");
-                  });
-                }}
-              />
-            </div>
-            <div className="mt-4 flex items-center justify-center gap-4">
-              <button
-                type="button"
-                aria-label="Capture and ask Buzz"
-                onClick={() => {
-                  void captureFrame().then(() => undefined);
-                }}
-                className="h-[58px] w-[58px] rounded-full border-4 border-white bg-green shadow-[inset_0_0_0_4px_#4d2d66]"
-              />
-              <PrimaryButton disabled={asking} onClick={() => void askBuzz()}>
-                {asking ? "Asking…" : "Ask Buzz"}
-              </PrimaryButton>
-            </div>
-          </div>
-        </section>
+        <WonderScreen
+          photo={photo}
+          asking={asking}
+          askError={askError}
+          onPhoto={(dataUrl) => {
+            setPhoto(dataUrl);
+            setAskError(null);
+          }}
+          onBack={() => setScreen("walk")}
+          onMemories={() => {
+            void loadMemories();
+            try {
+              setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
+            } catch {
+              setPhotos({});
+            }
+            setScreen("memory");
+          }}
+          onWander={() => setScreen("wander")}
+          onAsk={() => void askBuzz("What is this, and why is it here?", { requirePhoto: true })}
+        />
       ) : null}
 
       {screen === "story" ? (
