@@ -980,9 +980,10 @@ body {
   outline-offset: 3px;
 }
 
-/* Closing screen (v2 section #closing). Solid purple field from the
-   reference; the route scribble is the prototype's own SVG, not a photo.
-   White on the heading is the reference's #fff; there is no white token. */
+/* Closing screen. v6 section #closing uses this same purple field,
+   italic Pathways., route scribble and motto. The scribble is the
+   prototype's own SVG, not a photo. White on the heading is the
+   reference's #fff; there is no white token. */
 .closing {
   position: absolute;
   inset: 0;
@@ -1084,4 +1085,330 @@ body {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* v6 remember, detail, future (pitch scenes 9 and A).
+   Scoped under .v6-* so splash, wander, walk, bird, wonder, story and save stay untouched. */
+.v6-memory,
+.v6-detail,
+.v6-future {
+  position: absolute;
+  inset: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.v6-eyebrow {
+  margin: 0;
+  color: var(--color-purple);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.2px;
+}
+
+.v6-muted,
+.v6-note {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.v6-note {
+  color: var(--color-purple);
+}
+
+.v6-memory-head {
+  position: absolute;
+  top: 58px;
+  right: 22px;
+  left: 22px;
+  padding: 0 0 35px;
+  background: linear-gradient(#faf8ed 75%, #faf8ed00);
+}
+
+.v6-memory-head h1,
+.v6-memory-sheet h2,
+.v6-detail h1,
+.v6-future .v6-sheet h1 {
+  margin: 6px 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-hand);
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  line-height: 1.08;
+}
+
+.v6-memory-sheet h2 {
+  margin: 7px 0 12px;
+  font-size: 25px;
+}
+
+.v6-memory-sheet {
+  position: absolute;
+  top: 149px;
+  right: 0;
+  bottom: 83px;
+  left: 0;
+  overflow: auto;
+  border: 0;
+  background: transparent;
+  padding: 12px 20px 20px;
+}
+
+.v6-journal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 9px;
+  margin: 10px 0 18px;
+}
+
+.v6-journal button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-purple);
+  font-size: 12px;
+  text-align: left;
+}
+
+.v6-journal img,
+.v6-journal .v6-photo-fallback {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.v6-journal button:nth-child(2n) {
+  transform: rotate(1deg);
+}
+
+.v6-photo-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--color-green);
+  color: var(--color-purple);
+  font-size: 28px;
+}
+
+.v6-primary,
+.v6-chip {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.v6-primary {
+  margin-top: 18px;
+  border: 1.8px solid #24231e;
+  border-radius: 48% 45% 43% 49% / 48% 54% 46% 52%;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 14px;
+  color: var(--color-purple);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.v6-primary:hover {
+  background: var(--color-green);
+}
+
+.v6-chip {
+  margin-top: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: none;
+  padding: 10px 14px;
+  color: var(--color-purple);
+  font-size: 12px;
+}
+
+.v6-future .v6-primary {
+  margin-top: 19px;
+}
+
+.v6-future .v6-chip {
+  margin-top: 8px;
+}
+
+.v6-detail-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 61px 20px 95px;
+}
+
+.v6-back {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #ffffffc9;
+  border-radius: 24px;
+  background: #fcf9efdf;
+  box-shadow: 0 2px 12px #423b2512, inset 0 1px 1px #fff;
+  color: var(--color-ink);
+  font-size: 22px;
+  backdrop-filter: blur(18px);
+}
+
+.v6-detail-eyebrow {
+  margin-top: 14px;
+}
+
+.v6-detail h1 {
+  margin: 10px 0 14px;
+  font-size: 28px;
+}
+
+.v6-detail-photo {
+  display: block;
+  width: calc(100% - 8px);
+  height: 196px;
+  margin: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: #e8e4d8;
+  object-fit: cover;
+  transform: rotate(1deg);
+}
+
+.v6-detail h2 {
+  margin: 16px 0 7px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.v6-memory .v6-chip {
+  margin-top: 8px;
+}
+
+.v6-quote {
+  margin: 0;
+  color: var(--color-purple);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-style: italic;
+}
+
+.v6-buzz {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.v6-future .v6-buzz {
+  margin: 0;
+}
+
+.v6-buzz strong {
+  font-size: 13px;
+}
+
+.v6-buzz p,
+.v6-future-copy {
+  margin: 0;
+  color: var(--color-purple);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.v6-future-copy {
+  margin: 0;
+  font-size: 15px;
+}
+
+.v6-orb {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  place-items: center;
+  border: 1.8px solid var(--color-purple);
+  border-radius: 47% 52% 48% 45%;
+  background: var(--color-green);
+  color: var(--color-purple);
+  font-size: 27px;
+  line-height: 1;
+  transform: rotate(-6deg);
+}
+
+.v6-mapmount {
+  position: absolute;
+  inset: 0;
+}
+
+.v6-mapmount svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.v6-future .comparison {
+  display: none;
+}
+
+.v6-top {
+  position: absolute;
+  top: 53px;
+  right: 16px;
+  left: 16px;
+  z-index: 3;
+  border: 1px solid #ffffffc9;
+  border-radius: 19px;
+  background: #fcf9efdf;
+  box-shadow: 0 2px 12px #423b2512, inset 0 1px 1px #fff;
+  padding: 13px 15px;
+  backdrop-filter: blur(18px);
+}
+
+.v6-top h2 {
+  margin: 6px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.v6-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  border: 1px solid var(--color-line-sheet);
+  border-radius: 28px 30px 0 0;
+  background: var(--color-paper);
+  padding: 10px 22px 32px;
+}
+
+.v6-handle {
+  width: 32px;
+  height: 4px;
+  margin: 0 auto 11px;
+  border-radius: 5px;
+  background: #c9c1b1;
+}
+
+.v6-future .v6-sheet h1 {
+  margin: 17px 0;
+}
+
+.v6-memory button:focus-visible,
+.v6-detail button:focus-visible,
+.v6-future button:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
 }
