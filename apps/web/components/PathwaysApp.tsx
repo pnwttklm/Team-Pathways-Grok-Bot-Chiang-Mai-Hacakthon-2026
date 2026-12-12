@@ -1,11 +1,15 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ConversationProvider,
   useConversation,
 } from "@elevenlabs/react";
+import { BirdScreen } from "@/components/BirdScreen";
+import { ClosingScreen } from "@/components/ClosingScreen";
+import V6Map from "@/components/V6Map";
+import V6Place from "@/components/V6Place";
+import { v6Photo, v6Stop } from "@/components/v6Stops";
 import {
   api,
   type Evidence,
@@ -14,8 +18,27 @@ import {
   type PlanResponse,
   type RouteLeg,
 } from "@/lib/api";
-
-const MapCanvas = dynamic(() => import("./MapCanvas"), { ssr: false });
+import {
+  DetailScreen,
+  FutureScreen,
+  MemoryScreen,
+  readStoredPhotos,
+} from "@/components/RememberScreens";
+import SaveScreen from "@/components/SaveScreen";
+import StoryScreen from "@/components/StoryScreen";
+import WonderScreen from "@/components/WonderScreen";
+import { imageToJpegDataUrl } from "@/lib/photo";
+import {
+  DEMO_PILL,
+  TEMPLE_FEELING,
+  TEMPLE_META,
+  TEMPLE_MORE,
+  TEMPLE_NAME,
+  TEMPLE_PHOTO,
+  TEMPLE_POINT,
+  TEMPLE_STORY,
+  isTemplePhoto,
+} from "@/lib/temple";
 
 type Screen =
   | "splash"
@@ -27,24 +50,17 @@ type Screen =
   | "memory"
   | "detail"
   | "future"
-  | "pause";
+  | "pause"
+  | "closing";
 
-const DEMO_ORIGIN = "Tha Phae Gate, Chiang Mai";
-const DEMO_DEST = "Khao Soi Khun Yai, Chiang Mai";
-const WANDER_PAD = { top: 188, bottom: 372, left: 32, right: 32 };
+const DEMO_ORIGIN = "Tha Phae Gate";
+const DEMO_DEST = "Khao Soi Khun Yai";
 
 const NAV_ICONS = [
   "M3 18Q9 6 15 12T21 3M3 18l5 1M21 3l-1 5",
   "M12 2v4M12 18v4M2 12h4M18 12h4",
   "M12 20S3 15 3 8a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 7-9 12-9 12Z",
 ];
-
-function legClock(leg: RouteLeg) {
-  return {
-    minutes: String(Math.max(1, Math.round(leg.durationSeconds / 60))),
-    km: (leg.distanceMeters / 1000).toFixed(1),
-  };
-}
 
 function WanderRoute({
   title,
@@ -90,87 +106,23 @@ function WanderRoute({
   );
 }
 
-function PrimaryButton({
-  children,
-  onClick,
-  disabled,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
+function WalkOrb() {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="mt-3 min-h-11 w-full border-[1.8px] border-ink bg-transparent px-4 py-2.5 font-hand text-[18px] font-semibold text-purple disabled:opacity-40"
-      style={{
-        borderRadius: "27px 31px 26px 29px / 24px 26px 29px 25px",
-        transform: "rotate(-0.7deg)",
-      }}
-    >
-      {children}
-    </button>
+    <span className="walk-orb" aria-hidden>
+      <svg viewBox="0 0 24 24">
+        <path d="M12 1.4c.35 3.7 1.55 5.35 5.1 6.6C13.55 9.25 12.35 10.9 12 14.6c-.35-3.7-1.55-5.35-5.1-6.6C10.45 6.75 11.65 5.1 12 1.4z" />
+        <path d="M18.2 13.2c.18 1.5.7 2.15 2.1 2.6-1.4.45-1.92 1.1-2.1 2.6-.18-1.5-.7-2.15-2.1-2.6 1.4-.45 1.92-1.1 2.1-2.6z" />
+      </svg>
+    </span>
   );
 }
 
-function Chip({
-  children,
-  onClick,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="min-h-11 rounded-chip border border-line px-3 text-left text-[13px] text-purple"
-    >
-      {children}
-    </button>
+function useQuerySearch() {
+  return useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.search,
+    () => "",
   );
-}
-
-function Orb() {
-  return (
-    <div
-      aria-hidden
-      className="grid h-[39px] w-[39px] shrink-0 place-items-center border-[1.8px] border-purple bg-green text-[22px] text-purple"
-      style={{ borderRadius: "47% 52% 48% 45%", transform: "rotate(-6deg)" }}
-    >
-      ✧
-    </div>
-  );
-}
-
-function compressImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const url = URL.createObjectURL(file);
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        reject(new Error("Could not read the photo."));
-        return;
-      }
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const data = canvas.toDataURL("image/jpeg", 0.72);
-      URL.revokeObjectURL(url);
-      resolve(data);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Could not read the photo."));
-    };
-    image.src = url;
-  });
 }
 
 function sampleRoute(route: RouteLeg | null, index: number): LatLng | null {
@@ -179,17 +131,36 @@ function sampleRoute(route: RouteLeg | null, index: number): LatLng | null {
   return route.geometry[clamped];
 }
 
-function useMounted() {
+function useClosingLink() {
   return useSyncExternalStore(
-    () => () => undefined,
-    () => true,
+    (onStoreChange) => {
+      window.addEventListener("hashchange", onStoreChange);
+      return () => window.removeEventListener("hashchange", onStoreChange);
+    },
+    () => window.location.hash === "#closing" || window.location.hash === "#b",
     () => false,
   );
 }
 
+function useLaunchScreen(): Screen {
+  return useSyncExternalStore(
+    () => () => undefined,
+    () => {
+      const hash = window.location.hash.replace("#", "");
+      if (hash === "wonder" || hash === "story" || hash === "save") return hash;
+      return "splash";
+    },
+    () => "splash",
+  );
+}
+
 function AppShell() {
-  const mounted = useMounted();
-  const [screen, setScreen] = useState<Screen>("splash");
+  const scene = new URLSearchParams(useQuerySearch()).get("scene") ?? "";
+  const [appliedScene, setAppliedScene] = useState("");
+  const launchScreen = useLaunchScreen();
+  const [screenOverride, setScreen] = useState<Screen | null>(null);
+  const screen = screenOverride ?? launchScreen;
+  const [placeId, setPlaceId] = useState<number | null>(null);
   const [originQuery, setOriginQuery] = useState(DEMO_ORIGIN);
   const [destQuery, setDestQuery] = useState(DEMO_DEST);
   const [gpsDenied, setGpsDenied] = useState(false);
@@ -200,60 +171,41 @@ function AppShell() {
   const [journeyId, setJourneyId] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [replay, setReplay] = useState(false);
-
+  const [replayIndex, setReplayIndex] = useState(0);
   const [user, setUser] = useState<LatLng | null>(null);
   const [nudge, setNudge] = useState<{ text: string; sources: Evidence[] } | null>(null);
   const [later, setLater] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [walkCard, setWalkCard] = useState<"quiet" | "look">("quiet");
+  const [photo, setPhoto] = useState<string | null>(TEMPLE_PHOTO);
   const [question, setQuestion] = useState("What is this, and why is it here?");
   const [answer, setAnswer] = useState<string | null>(null);
+  const [answerFallback, setAnswerFallback] = useState(false);
+  const [more, setMore] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
   const [sources, setSources] = useState<Evidence[]>([]);
   const [asking, setAsking] = useState(false);
-  const [reflection, setReflection] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [reflection, setReflection] = useState(TEMPLE_FEELING);
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [selectedMemory, setSelectedMemory] = useState<MemoryRecord | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [journalLabel, setJournalLabel] = useState("");
-  const [recallText, setRecallText] = useState("");
-  const [answerUncertain, setAnswerUncertain] = useState(false);
-  const [recalling, setRecalling] = useState(false);
-  const [stopOpen, setStopOpen] = useState(false);
-  const [reading, setReading] = useState(false);
-  const playbackRef = useRef<HTMLAudioElement | null>(null);
+  const [journalLabel, setJournalLabel] = useState<string | null>(null);
+  const [retrievalLabel, setRetrievalLabel] = useState<string | null>(null);
+  const [recallMemory, setRecallMemory] = useState<MemoryRecord | null>(null);
+  const [sampleJournal, setSampleJournal] = useState(false);
   const [voiceLabel, setVoiceLabel] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [textTurn, setTextTurn] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({});
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const planRequest = useRef("");
+  const wonderJourneyId = useRef<string | null>(null);
 
   const conversation = useConversation({
     onMessage: (payload) => {
       if (payload.message) setCaption(payload.message);
     },
-    onDisconnect: () => setVoiceLabel("Conversation ended"),
-    onError: () => setVoiceLabel("Voice fallback · use text"),
+    onError: () => setVoiceLabel("Continuing in text"),
   });
-
-  useEffect(() => {
-    if (screen !== "wonder") return;
-    return () => {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    };
-  }, [screen]);
-
-  const { status: voiceStatus, endSession } = conversation;
-  useEffect(() => {
-    if (screen !== "walk" && screen !== "story" && voiceStatus === "connected") {
-      void endSession();
-    }
-  }, [screen, voiceStatus, endSession]);
 
   const selectedRoute = useMemo(() => {
     if (!plan) return null;
@@ -267,21 +219,27 @@ function AppShell() {
   };
 
   const loadMemories = useCallback(async (query?: string) => {
+    let local: MemoryRecord[] = [];
+    try {
+      const raw = window.localStorage.getItem("pathways-memories");
+      const parsed = raw ? (JSON.parse(raw) as MemoryRecord[]) : [];
+      if (Array.isArray(parsed)) local = parsed;
+    } catch {
+      local = [];
+    }
     try {
       const result = await api.memories(query);
-      setMemories(result.memories);
+      const ids = new Set(result.memories.map((memory) => memory.id));
+      const merged = [...result.memories, ...local.filter((memory) => !ids.has(memory.id))];
+      setMemories(merged);
       setJournalLabel(result.journalLabel);
-      return result.memories;
+      if (query) setRetrievalLabel(result.retrievalLabel);
+      return merged;
     } catch {
-      let rows: MemoryRecord[] = [];
-      try {
-        rows = JSON.parse(window.localStorage.getItem("pathways-memories") || "[]");
-      } catch { /* No readable backup on this device. */ }
-      const matched = rows.filter(row => !query || [row.placeName, row.placeId, row.reflection, row.observedFact]
-        .join(" ").toLowerCase().includes(query.toLowerCase()));
-      setMemories(matched);
-      setJournalLabel("Device backup · journal offline");
-      return matched;
+      setJournalLabel("Memory fallback · saved on this device");
+      if (query) setRetrievalLabel("Memory fallback · saved on this device");
+      setMemories(local);
+      return local;
     }
   }, []);
 
@@ -300,6 +258,7 @@ function AppShell() {
         if (result.action === "nudge" && result.text) {
           setNudge({ text: result.text, sources: result.sources || [] });
           setLater(false);
+          setWalkCard("look");
         }
       } catch {
         // Keep walking even if an event is rejected.
@@ -329,8 +288,6 @@ function AppShell() {
   async function findPathways(overrides?: { originQuery?: string; origin?: LatLng }) {
     const query = overrides?.originQuery ?? originQuery;
     const point = overrides?.origin ?? (query === "Current location" ? user : undefined);
-    const requestKey = planRequest.current;
-    setPlan(null);
     setPlanning(true);
     setPlanError(null);
     try {
@@ -340,34 +297,21 @@ function AppShell() {
         origin: point || undefined,
         extraMinutes: 15,
       });
-      if (requestKey !== planRequest.current) return;
       setPlan(result);
-      setMode("fast_track");
     } catch (error) {
-      if (requestKey !== planRequest.current) return;
       setPlan(null);
-      setPlanError(error instanceof Error ? error.message : "We couldn't find a walking path. Try another place.");
+      const raw = error instanceof Error ? error.message : "The live route did not come back.";
+      const offline = /failed|fetch|network|500|refused/i.test(raw);
+      setPlanError(
+        offline
+          ? "Route fallback: the live route did not come back. Showing the illustrated pathway."
+          : raw.toLowerCase().includes("fallback")
+            ? raw
+            : `Route fallback: ${raw}`,
+      );
     } finally {
-      if (requestKey === planRequest.current) setPlanning(false);
+      setPlanning(false);
     }
-  }
-
-  function locateMe() {
-    if (!navigator.geolocation) {
-      setGpsDenied(true);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-        setGpsDenied(false);
-        setUser(point);
-        setOriginQuery("Current location");
-        planRequest.current = `Current location\n${destQuery.trim()}`;
-        void findPathways({ originQuery: "Current location", origin: point });
-      },
-      () => setGpsDenied(true),
-    );
   }
 
   function refreshPlan() {
@@ -384,124 +328,148 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
+  const stops: Record<string, number> = { cafe: 0, design: 1, gate: 3, khao: 4, sign: 6 };
+  if (scene && scene !== appliedScene) {
+    setAppliedScene(scene);
+    if (scene === "splash") setScreen("splash");
+    if (scene === "fastest") setScreen("wander");
+    if (scene === "pathway" || scene === "walk" || scene in stops) {
+      setMode("hidden_discoveries");
+      setScreen(scene === "walk" ? "walk" : "wander");
+    }
+    if (scene in stops) setPlaceId(stops[scene]);
+    if (scene === "bird") setScreen("pause");
+  }
+
+  function openPlace(id: number) {
+    if (id === 2) {
+      setPlaceId(null);
+      setScreen("wonder");
+      return;
+    }
+    setPlaceId(id);
+  }
+
   async function startWalk() {
-    if (!plan || !selectedRoute) {
-      setPlanError("We couldn't find a walking path. Try another place.");
+    setReplay(false);
+    setReplayIndex(0);
+    setNudge(null);
+    setLater(false);
+    setWalkCard("quiet");
+    setPlaceId(null);
+    if (plan && selectedRoute) {
+      try {
+        const created = await api.createJourney({
+          selectedRoute,
+          mode,
+          origin: { lat: plan.origin.lat, lng: plan.origin.lng },
+          destination: { lat: plan.destination.lat, lng: plan.destination.lng },
+          originName: plan.origin.name,
+          destinationName: plan.destination.name,
+          baseline: plan.baseline,
+          pois: plan.pois,
+          evidence: plan.evidence,
+        });
+        setJourneyId(created.journeyId);
+      } catch (error) {
+        const raw = error instanceof Error ? error.message : "Could not start the walk.";
+        setPlanError(raw.toLowerCase().includes("fallback") ? raw : `Route fallback: ${raw}`);
+      }
+    } else {
+      setPlanError((current) => current || "Route fallback: the live route did not come back. Showing the illustrated pathway.");
+    }
+    setScreen("walk");
+  }
+
+  async function ensureWonderJourney(): Promise<string> {
+    if (journeyId) return journeyId;
+    if (wonderJourneyId.current) return wonderJourneyId.current;
+    const leg = { distanceMeters: 0, durationSeconds: 0, geometry: [TEMPLE_POINT] };
+    const created = await api.createJourney({
+      selectedRoute: leg,
+      mode: "fast_track",
+      origin: TEMPLE_POINT,
+      destination: TEMPLE_POINT,
+      originName: TEMPLE_NAME,
+      destinationName: TEMPLE_NAME,
+      pois: [{ id: "wat-phra-singh", name: TEMPLE_NAME, lat: TEMPLE_POINT.lat, lng: TEMPLE_POINT.lng }],
+      evidence: [],
+    });
+    wonderJourneyId.current = created.journeyId;
+    return created.journeyId;
+  }
+
+  function showStoryFallback() {
+    setAnswer(TEMPLE_STORY.join("\n\n"));
+    setAnswerFallback(true);
+    setSources([]);
+    setScreen("story");
+  }
+
+  async function askBuzz(prompt?: string, options?: { requirePhoto?: boolean; more?: boolean }) {
+    const asked = (prompt ?? question).trim();
+    if (!asked) return;
+    if (prompt) setQuestion(prompt);
+    if (options?.requirePhoto && !photo) {
+      setAskError("Take or upload a photo first.");
       return;
     }
-    if (mode === "hidden_discoveries" && !plan.hidden) return;
-    if (starting) return;
-    setStarting(true);
-    try {
-      const created = await api.createJourney({
-        selectedRoute,
-        mode,
-        origin: { lat: plan.origin.lat, lng: plan.origin.lng },
-        destination: { lat: plan.destination.lat, lng: plan.destination.lng },
-        originName: plan.origin.name,
-        destinationName: plan.destination.name,
-        baseline: plan.baseline,
-        pois: mode === "hidden_discoveries" ? plan.pois : [],
-        evidence: plan.evidence,
-      });
-      setJourneyId(created.journeyId);
-      setReplay(false);
-
-      setMuted(false);
-      setPhoto(null);
-      setAnswer(null);
-      setCaption("");
-      setReflection("");
-      setSources([]);
-      setStopOpen(false);
-      setNudge(null);
-      setScreen("walk");
-    } catch {
-      setPlanError("Buzz couldn’t start the walk. Try starting again.");
-    } finally {
-      setStarting(false);
-    }
-  }
-
-  async function enableCamera() {
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-      if (!videoRef.current) {
-        stream.getTracks().forEach(track => track.stop());
-        return;
-      }
-      streamRef.current?.getTracks().forEach(track => track.stop());
-      setPhoto(null);
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-    } catch {
-      setCameraError("Camera permission denied. Upload a photo instead.");
-    }
-  }
-
-  async function captureFrame() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) {
-      fileRef.current?.click();
-      return;
-    }
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
-    setPhoto(canvas.toDataURL("image/jpeg", 0.72));
-    streamRef.current?.getTracks().forEach(track => track.stop());
-  }
-
-  const currentPlace = mode === "hidden_discoveries" ? plan?.pois[0] || plan?.destination : plan?.destination;
-
-  async function askBuzz(turn = question, followUp = false) {
-    if (!journeyId || !turn.trim() || asking) return;
     setAsking(true);
+    setAskError(null);
+    if (!options?.more) setMore(null);
     try {
-      const result = await api.wonder({
-        journeyId,
-        question: turn.trim(),
-        priorAnswer: followUp ? answer?.slice(0, 3000) : undefined,
-        placeId: currentPlace?.id,
-        imageBase64: photo || undefined,
-      });
-      setAnswer(result.answer);
-      setAnswerUncertain(result.uncertain);
-      setSources(result.sources);
-      if (followUp) setTextTurn("");
-      setScreen("story");
-    } catch (error) {
-      setAnswer(error instanceof Error ? error.message : "Could not ask Buzz.");
-      setSources([]);
-      setScreen("story");
+      const id = await ensureWonderJourney();
+      const imageBase64 = photo ? await imageToJpegDataUrl(photo) : undefined;
+      let timer = 0;
+      const result = await Promise.race([
+        api.wonder({
+          journeyId: id,
+          question: asked,
+          placeId: isTemplePhoto(photo) ? "wat-phra-singh" : plan?.pois[0]?.id,
+          imageBase64,
+        }),
+        new Promise<never>((_, reject) => {
+          timer = window.setTimeout(() => reject(new Error("timeout")), 20000);
+        }),
+      ]).finally(() => window.clearTimeout(timer));
+      const text = result.answer?.trim() || "";
+      if (!text || /cannot ground|will not invent/i.test(text)) {
+        throw new Error("ungrounded");
+      }
+      if (options?.more) {
+        setMore(text);
+      } else {
+        setAnswer(text);
+        setAnswerFallback(false);
+        setSources(result.sources);
+        setScreen("story");
+      }
+    } catch {
+      if (options?.more) {
+        setMore(`Buzz fallback: ${isTemplePhoto(photo) ? TEMPLE_MORE : "I couldn't add to that just now."}`);
+      } else if (isTemplePhoto(photo)) {
+        showStoryFallback();
+      } else {
+        setAnswer(null);
+        setAnswerFallback(true);
+        setSources([]);
+        setAskError("Buzz fallback: I couldn't answer about this photo.");
+      }
     } finally {
       setAsking(false);
     }
   }
 
   async function startVoice() {
-    if (conversation.status !== "disconnected") return;
     setVoiceLabel(null);
     try {
-      setVoiceLabel("Connecting to Buzz…");
+      await navigator.mediaDevices.getUserMedia({ audio: true });
       const session = await api.voiceSession();
       if (session.conversationToken) {
         await conversation.startSession({
           conversationToken: session.conversationToken,
           connectionType: "webrtc",
         });
-        conversation.sendContextualUpdate(JSON.stringify({place: currentPlace?.name, previousAnswer: answer}));
         setVoiceLabel("Talking with Buzz");
         return;
       }
@@ -510,232 +478,278 @@ function AppShell() {
           signedUrl: session.signedUrl,
           connectionType: "websocket",
         });
-        conversation.sendContextualUpdate(JSON.stringify({place: currentPlace?.name, previousAnswer: answer}));
         setVoiceLabel("Talking with Buzz");
         return;
       }
       throw new Error("no session");
     } catch {
-      setVoiceLabel("Voice fallback · use text");
+      setVoiceLabel("Continuing in text");
+      if (answer) {
+        try {
+          const response = await fetch("/api/voice/speak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: answer.slice(0, 400) }),
+          });
+          if (response.ok) {
+            const blob = await response.blob();
+            const audio = new Audio(URL.createObjectURL(blob));
+            await audio.play();
+            setCaption(answer);
+            return;
+          }
+        } catch {
+          // Text remains available.
+        }
+      }
     }
   }
 
-  async function readAloud() {
-    if (!answer || reading) return;
-    setReading(true);
+  async function saveMoment() {
+    const feeling = reflection.trim();
+    if (!feeling || saving) return;
+    setSaving(true);
+    const placeName = isTemplePhoto(photo) ? TEMPLE_NAME : plan?.pois[0]?.name || plan?.destination.name || TEMPLE_NAME;
+    const location = isTemplePhoto(photo)
+      ? TEMPLE_POINT
+      : plan?.pois[0]
+        ? { lat: plan.pois[0].lat, lng: plan.pois[0].lng }
+        : plan
+          ? { lat: plan.destination.lat, lng: plan.destination.lng }
+          : TEMPLE_POINT;
+    const fact = (answerFallback ? TEMPLE_STORY.join(" ") : answer?.trim()) || TEMPLE_STORY.join(" ");
+    let record: MemoryRecord;
     try {
-      const response = await fetch("/api/voice/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: answer.slice(0, 800) }),
+      const id = await ensureWonderJourney();
+      record = await api.saveMemory({
+        journeyId: id,
+        placeId: isTemplePhoto(photo) ? "wat-phra-singh" : plan?.pois[0]?.id || "wat-phra-singh",
+        placeName,
+        observedFact: fact,
+        reflection: feeling,
+        evidenceIds: sources.map((source) => source.id),
+        location,
       });
-      if (!response.ok) throw new Error();
-      const audio = new Audio(URL.createObjectURL(await response.blob()));
-      playbackRef.current = audio;
-      if (!document.getElementById("read-buzz-answer")) {
-        URL.revokeObjectURL(audio.src);
-        setReading(false);
-        return;
-      }
-      audio.onended = () => { URL.revokeObjectURL(audio.src); setReading(false); };
-      await audio.play();
-      setVoiceLabel("Voice fallback · reading aloud");
     } catch {
-      setVoiceLabel("Voice fallback · text only");
-      setReading(false);
+      record = {
+        id: `local-${crypto.randomUUID()}`,
+        ownerId: "local",
+        journeyId: wonderJourneyId.current || journeyId || "demo",
+        placeId: isTemplePhoto(photo) ? "wat-phra-singh" : plan?.pois[0]?.id || "wat-phra-singh",
+        placeName,
+        observedFact: fact,
+        reflection: feeling,
+        retrieval: "keyword",
+        location,
+        savedAt: "2026-12-12",
+      };
+    }
+    const next = [...memories.filter((item) => item.id !== record.id), record];
+    const stored = photo ? { ...readStoredPhotos(), [record.id]: photo } : readStoredPhotos();
+    if (photo) setPhotos(stored);
+    let storedOk = true;
+    try {
+      window.localStorage.setItem("pathways-memories", JSON.stringify(next));
+      window.localStorage.setItem("pathways-photos", JSON.stringify(stored));
+    } catch {
+      storedOk = false;
+    }
+    setSampleJournal(false);
+    if (record.id.startsWith("local-")) {
+      setMemories(next);
+      setJournalLabel("Memory fallback · saved on this device");
+    } else {
+      await loadMemories();
+      setPhotos(readStoredPhotos());
+    }
+    showToast(storedOk ? "Saved to our memories" : "Saved for this visit. This browser blocked keeping it.");
+    setSaving(false);
+    setScreen("memory");
+  }
+
+  function openMemory(sample = false) {
+    setSampleJournal(sample);
+    void loadMemories();
+    setPhotos(readStoredPhotos());
+    setScreen("memory");
+  }
+
+  async function openFuture() {
+    const query = selectedMemory?.reflection || selectedMemory?.placeName || "this street";
+    const rows = await loadMemories(query);
+    const preferred = rows.find((row) => row.id === selectedMemory?.id) || rows[0] || selectedMemory;
+    setRecallMemory(preferred || null);
+    setScreen("future");
+  }
+
+  async function walkThisPathwayAgain() {
+    if (!plan?.hidden) {
+      setScreen(journeyId ? "walk" : "wander");
+      return;
+    }
+    setMode("hidden_discoveries");
+    try {
+      const created = await api.createJourney({
+        selectedRoute: plan.hidden.leg,
+        mode: "hidden_discoveries",
+        origin: { lat: plan.origin.lat, lng: plan.origin.lng },
+        destination: { lat: plan.destination.lat, lng: plan.destination.lng },
+        originName: plan.origin.name,
+        destinationName: plan.destination.name,
+        baseline: plan.baseline,
+        pois: plan.pois,
+        evidence: plan.evidence,
+      });
+      setJourneyId(created.journeyId);
+      setReplay(false);
+      setReplayIndex(0);
+      setNudge(null);
+      setLater(false);
+      setWalkCard("quiet");
+      setScreen("walk");
+    } catch {
+      setScreen(journeyId ? "walk" : "wander");
     }
   }
 
   useEffect(() => {
-    if (screen !== "story") return;
-    return () => {
-      const audio = playbackRef.current;
-      if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); }
-      playbackRef.current = null;
-      setReading(false);
-    };
-  }, [screen]);
-
-  async function saveMoment() {
-    if (!journeyId || !reflection.trim() || saving) return;
-    setSaving(true);
-    try {
-      const record = await api.saveMemory({
-        journeyId,
-        placeId: currentPlace?.id || "unknown",
-        placeName: currentPlace?.name,
-        observedFact: answer || "A detail noticed on the walk.",
-        reflection: reflection.trim(),
-        evidenceIds: sources.map((source) => source.id),
-        location: currentPlace ? { lat: currentPlace.lat, lng: currentPlace.lng } : undefined,
-      });
-      const next = [record, ...memories];
-      setMemories(next);
-      setJournalLabel(record.journalLabel || "");
-      let photoStored = true;
-      try {
-        const previous: MemoryRecord[] = JSON.parse(window.localStorage.getItem("pathways-memories") || "[]");
-        const backup = [record, ...previous.filter(row => row.id !== record.id)];
-        window.localStorage.setItem("pathways-memories", JSON.stringify(backup));
-        if (photo) {
-          const stored = { ...JSON.parse(window.localStorage.getItem("pathways-photos") || "{}"), [record.id]: photo };
-          setPhotos(stored);
-          window.localStorage.setItem("pathways-photos", JSON.stringify(stored));
-        }
-      } catch { photoStored = false; }
-      showToast(photoStored ? "Saved to our memories" : "Reflection saved · device backup is full");
-      setScreen("memory");
-    } catch {
-      showToast("Couldn’t save the reflection. Please try again.");
-    } finally {
-      setSaving(false);
+    function openFromHash() {
+      const hash = window.location.hash.replace(/^#/, "").toLowerCase();
+      if (hash === "9" || hash === "scene9") {
+        openMemory(true);
+      } else if (hash === "memory") {
+        openMemory(false);
+      } else if (hash === "detail") {
+        setScreen("detail");
+      } else if (hash === "future" || hash === "a") {
+        void openFuture();
+      } else if (hash === "wonder" || hash === "story" || hash === "save") {
+        setScreen(hash);
+      } else if (hash === "closing" || hash === "b") {
+        setScreen("closing");
+      }
     }
-  }
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+    // Hash jumps are the prototype scene keys. openMemory and openFuture close over the latest save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  async function recall(turn = "What do you remember about this stop?") {
-    if (!selectedMemory || recalling || !turn.trim()) return;
-    const memory = selectedMemory;
-    setRecalling(true);
-    setScreen("future");
-    setRecallText("");
-    try {
-      const rows = await loadMemories(memory.placeName || memory.placeId);
-      if (!rows.some(row => row.id === memory.id)) {
-        setRecallText("This reflection is no longer in your journal.");
+  function leaveBird(remember: boolean) {
+    if (remember) {
+      try {
+        window.localStorage.setItem("pathways-pause", "1");
+      } catch {
+        showToast("Could not keep this moment on this device.");
         return;
       }
-      const result = await api.wonder({journeyId: memory.journeyId, placeId: memory.placeId,
-        memoryId: memory.id, question: turn.trim()});
-      setRecallText(result.answer);
-      setTextTurn("");
-    } catch {
-      setRecallText("Buzz is offline. Your saved reflection is below.");
-    } finally { setRecalling(false); }
+      showToast("A quiet moment, remembered");
+    }
+    // Same exit as the prototype showDesign(): the walk returns with the look card,
+    // whose next control opens Wonder. Nothing is written to the journal.
+    setLater(false);
+    setWalkCard("look");
+    setScreen("walk");
   }
 
-  const navVisible = !["splash", "save", "future", "pause", "wander"].includes(screen);
+  const placeStop = placeId === null || (screen !== "wander" && screen !== "walk") ? null : v6Stop(placeId);
+  const closingLink = useClosingLink();
+  const showClosing = screen === "closing" || closingLink;
+  const navVisible = ![
+    "splash",
+    "save",
+    "future",
+    "pause",
+    "wander",
+    "walk",
+    "wonder",
+    "story",
+    "memory",
+    "detail",
+    "closing",
+  ].includes(
+    screen,
+  ) && !showClosing;
   const activeTab =
     screen === "wonder" || screen === "story" ? 1 : screen === "memory" || screen === "detail" ? 2 : 0;
 
   return (
-    <main className="app-surface relative h-dvh w-full overflow-hidden bg-paper text-ink">
-      {screen === "splash" ? (
-        <section className="cafe-splash">
-          <div>
-            <p className="font-hand text-[34px] leading-none tracking-[-1.6px] text-purple">Pathways</p>
-            <h1 className="mt-10 font-hand text-[32px] leading-tight text-purple">Don’t just get there.<br />Be there.</h1>
-            <p className="mt-4 max-w-[18rem] text-[16px] leading-relaxed text-ink-2">
-              Take a walk through Chiang Mai with Buzz. Pick a detour, ask about a detail, and keep what you discover.
-            </p>
-          </div>
-          <div className="splash-itinerary" aria-hidden="true"><span>Tha Phae Gate</span><span>A coffee stop?</span><span>Khao Soi Khun Yai</span></div>
-          <PrimaryButton disabled={!mounted} onClick={() => setScreen("wander")}>Begin</PrimaryButton>
+    <main className="relative mx-auto h-dvh w-full max-w-[430px] overflow-hidden bg-paper text-ink shadow-[0_10px_44px_#24251c25]">
+      {screen === "splash" && !showClosing ? (
+        <section className="v6-splash" aria-label="Pathways">
+          <button type="button" className="v6-splash-go" aria-label="Start wandering" onClick={() => setScreen("wander")} />
         </section>
       ) : null}
 
       {screen === "wander" ? (
-        <section className="wander">
+        <section className="wander" aria-busy={planning}>
           <div className="absolute inset-0">
-            {mounted ? (
-              <MapCanvas
-                fitPadding={WANDER_PAD}
-                route={selectedRoute}
-                routeColor={mode === "hidden_discoveries" && plan?.hidden ? "#4d2d66" : "#777a83"}
-                altRoute={mode === "hidden_discoveries" && plan?.hidden ? plan.baseline : null}
-                origin={plan?.origin}
-                destination={plan?.destination}
-                pois={mode === "hidden_discoveries" && plan?.hidden ? plan.pois : []}
-                user={user}
-              />
-            ) : null}
+            <V6Map discovery={mode === "hidden_discoveries"} onPlace={openPlace} onBird={() => setScreen("pause")} />
           </div>
           <div className="wander-top">
             <p className="wander-wordmark">
               Pathways<span>.</span>
             </p>
-            <label className="wander-input">
-              <button type="button" className="wander-locate" aria-label="Use my location" onClick={locateMe}>
-                ↗
-              </button>
+            <label className="wander-input v6-origin">
+              <span aria-hidden>↗</span>
               <input
                 value={originQuery}
-                placeholder="current location"
                 aria-label="Starting place"
-                onChange={(event) => { setOriginQuery(event.target.value); planRequest.current = ""; setPlan(null); setPlanning(false); }}
+                onChange={(event) => setOriginQuery(event.target.value)}
                 onBlur={refreshPlan}
               />
             </label>
             <label className="wander-input">
               <input
                 value={destQuery}
-                placeholder="where to"
                 aria-label="Destination"
-                onChange={(event) => { setDestQuery(event.target.value); planRequest.current = ""; setPlan(null); setPlanning(false); }}
+                onChange={(event) => setDestQuery(event.target.value)}
                 onBlur={refreshPlan}
               />
             </label>
             {gpsDenied ? <p className="wander-note">Location is off. Type a starting place.</p> : null}
-            {planError ? <p role="alert" className="wander-note">{planError}</p> : null}
           </div>
           <div className="wander-sheet">
+            {planError ? <p className="wander-note">{planError}</p> : null}
             <p className="wander-caption">
-              {mode === "hidden_discoveries" && plan?.hidden ? "the interesting way." : "straight to lunch."}
+              {mode === "hidden_discoveries" ? "the interesting way." : "straight to lunch."}
             </p>
             <p className="wander-lead">
-              {mode === "hidden_discoveries" && plan?.hidden
-                ? "One discovery stop within your 15-minute detour budget"
+              {mode === "hidden_discoveries"
+                ? "Curated by Buzz · a morning of little discoveries"
                 : "The conventional route · no discovery stops"}
             </p>
-            <div className="mb-2.5">
+            <div className="mb-2.5" id="routes">
               <WanderRoute
                 title="Fastest route"
-                subtitle={plan ? `Direct to ${plan.destination.name.split(",")[0]}` : "Direct"}
-                selected={!(mode === "hidden_discoveries" && plan?.hidden)}
-                minutes={plan ? legClock(plan.baseline).minutes : undefined}
-                detail={plan ? `min · ${legClock(plan.baseline).km} km` : planning ? "…" : undefined}
+                subtitle={mode === "hidden_discoveries" ? "Fastest to lunch" : `Fastest to ${destQuery}`}
+                selected={mode !== "hidden_discoveries"}
+                minutes="Fastest"
                 onClick={() => setMode("fast_track")}
               />
-              {mode === "hidden_discoveries" && plan?.hidden ? (
+              {mode === "hidden_discoveries" ? (
                 <WanderRoute
                   title="Your pathway"
-                  subtitle={plan.hidden.poi.name}
+                  subtitle="Coffee, design & local heritage"
                   selected
-                  minutes={`+${plan.hidden.extraMinutes}`}
-                  detail={`min · ${legClock(plan.hidden.leg).km} km`}
+                  minutes="Serendipity"
                 />
               ) : null}
             </div>
-            {planning ? <p role="status" className="wander-note">Finding walking routes and checking sources…</p> : null}
-            {plan?.routing === "recorded-osm-foot" && <p className="wander-note">{plan.evidenceLabel}</p>}
-            {(planning || planError) && !plan && originQuery === DEMO_ORIGIN && destQuery === DEMO_DEST &&
-              <Chip onClick={async () => {
-                const key = planRequest.current;
-                try {
-                  const response = await fetch("/recorded-cafe-walk.json");
-                  if (!response.ok) throw new Error();
-                  const recorded = await response.json() as PlanResponse;
-                  if (key !== planRequest.current) return;
-                  planRequest.current = "recorded";
-                  setPlanning(false); setPlanError(null); setPlan(recorded); setMode("fast_track");
-                } catch { setPlanError("The recorded walk could not load."); }
-              }}>Use recorded café walk</Chip>}
-            {planError && !planning && <Chip onClick={() => { planRequest.current = ""; refreshPlan(); }}>Retry live route</Chip>}
-            {plan && !plan.hidden ? <p className="wander-note">No stop nearby</p> : null}
             <button
               type="button"
               className="wander-start"
-              disabled={!plan || planning || starting}
               onClick={() => {
-                if (plan?.hidden && mode === "fast_track") {
+                if (mode === "fast_track") {
                   setMode("hidden_discoveries");
                   return;
                 }
                 void startWalk();
               }}
             >
-              {starting ? "Starting…" : mode === "hidden_discoveries" ? "Start wandering ↗" : plan && !plan.hidden ? "Start direct walk ↗" : "Explore with Buzz ↗"}
+              {mode === "hidden_discoveries" ? "Start wandering ↗" : "Explore with Buzz ↗"}
             </button>
-            {plan?.hidden && mode === "fast_track" && <button type="button" disabled={starting} className="min-h-11 w-full text-sm text-purple" onClick={() => void startWalk()}>Take the direct walk</button>}
           </div>
           <nav className="wander-nav" aria-label="Primary">
             {(
@@ -751,14 +765,9 @@ function AppShell() {
                 className={index === 0 ? "on" : undefined}
                 onClick={() => {
                   if (target === "memory") {
-                    void loadMemories();
-                    try {
-                      setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-                    } catch {
-                      setPhotos({});
-                    }
+                    openMemory(false);
+                    return;
                   }
-                  if (target === "wonder" && !journeyId) { showToast("Start a walk to ask Buzz about a place."); return; }
                   setScreen(target);
                 }}
               >
@@ -774,394 +783,305 @@ function AppShell() {
       ) : null}
 
       {screen === "walk" ? (
-        <section className="flex h-full flex-col">
-          <header className="flex shrink-0 items-center gap-2 bg-paper px-3 pt-6 pb-2">
-            <button type="button" className="grid h-11 w-11 place-items-center text-[22px] text-purple" onClick={() => { setJourneyId(null); setScreen("wander"); }}>
+        <section className="walk">
+          <div className="absolute inset-0">
+            <V6Map discovery={mode === "hidden_discoveries"} onPlace={openPlace} onBird={() => setScreen("pause")} />
+          </div>
+          <header className="walk-top">
+            <button type="button" className="walk-back" aria-label="Back to Wander" onClick={() => setScreen("wander")}>
               ‹
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] tracking-wide text-muted uppercase">
-                {mode === "hidden_discoveries" ? "With a stop" : "Direct"}
-              </p>
-              <h3 className="truncate text-[16px]">To {plan?.destination.name}</h3>
+            <div className="walk-heading">
+              <p className="walk-eyebrow">{mode === "hidden_discoveries" ? "Hidden Discoveries" : "Fastest route"}</p>
+              <h3>Towards {destQuery}</h3>
+              <span className="walk-guidance">
+                {replay
+                  ? "Location replay"
+                  : mode === "hidden_discoveries"
+                    ? "Follow the purple pathway · demo"
+                    : "Follow the fastest path · demo"}
+              </span>
             </div>
-            <button
-              type="button"
-              className="min-h-11 px-2 text-[13px] text-purple"
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                const point = user || sampleRoute(selectedRoute, 0) || plan?.origin;
-                if (point) void sendEvent(next ? "mute" : "unmute", point, 10);
-              }}
-            >
-              {muted ? "Unmute" : "Mute"}
-            </button>
           </header>
-          <div className="map-frame">
-            {mounted ? (
-              <MapCanvas
-                route={selectedRoute}
-                origin={plan?.origin}
-                destination={plan?.destination}
-                pois={mode === "hidden_discoveries" ? plan?.pois : []}
-                user={user}
-              />
-            ) : null}
-          </div>
-          <div className="walk-sheet overflow-y-auto bg-paper px-5 pt-3 pb-[5.25rem] shadow-[0_-10px_28px_#24251c12]">
-            <div className="flex items-center gap-3">
-              <Orb />
-              <div>
-                <strong className="text-[15px]">Buzz</strong>
-                <p className="text-[13px] text-purple">
-                  {caption || voiceLabel || "Walking with you. Look, or talk."}
-                </p>
-              </div>
-            </div>
-            {plan?.routing === "recorded-osm-foot" && <p className="wander-note">Recorded café walk · 12 Dec 2026</p>}
-            {gpsDenied && !replay && <p className="wander-note">Location is off. Replay the stop to try a nudge.</p>}
-            {replay && <p role="status" className="wander-note">Location replay · {currentPlace?.name}</p>}
-            {mode === "hidden_discoveries" && currentPlace && <div className="cafe-stop">
-              <button type="button" aria-expanded={stopOpen} onClick={() => setStopOpen(!stopOpen)}>
-                <span>Your discovery stop</span><strong>{currentPlace.name}</strong><b aria-hidden>{stopOpen ? "−" : "+"}</b>
+          <div className="walk-sheet">
+            <div className="walk-handle" />
+            <div className="v6-buzzline">
+              <button type="button" className="walk-buzz" aria-label="Talk with Buzz" onClick={() => void startVoice()}>
+                <WalkOrb />
+                <span>
+                  <strong>Buzz is with you</strong>
+                  <p>{caption || voiceLabel || "Enjoy the walk. I'll keep an eye out."}</p>
+                </span>
               </button>
-              {stopOpen && <div>{plan?.evidence[0] ? <><p>{plan.evidence[0].excerpt}</p><a href={plan.evidence[0].url} target="_blank" rel="noreferrer">{plan.evidence[0].title} ↗</a></> : <p>No live source</p>}</div>}
-            </div>}
-            {nudge && !later && !muted ? (
-              <div className="mt-4">
-                <h2 className="font-hand text-[26px] text-purple">Worth a look</h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{nudge.text}</p>
-                {nudge.sources.length ? (
-                  <ul className="mt-2 space-y-1 text-[13px]">
-                    {nudge.sources.map((source) => (
-                      <li key={source.id}>
-                        <a className="text-purple underline" href={source.url} target="_blank" rel="noreferrer">
-                          {source.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+              <button
+                type="button"
+                className="v6-mute"
+                aria-pressed={muted}
+                aria-label={muted ? "Unmute Buzz" : "Mute Buzz"}
+                onClick={() => {
+                  const next = !muted;
+                  setMuted(next);
+                  const point = user || sampleRoute(selectedRoute, replayIndex) || plan?.origin;
+                  if (point) void sendEvent(next ? "mute" : "unmute", point, 10);
+                }}
+              >
+                {muted ? "Unmute" : "Mute"}
+              </button>
+            </div>
+            {voiceLabel === "Continuing in text" ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const line = textTurn.trim();
+                  if (!line) return;
+                  setQuestion(line);
+                  setCaption(line);
+                  setTextTurn("");
+                  setScreen("wonder");
+                }}
+              >
+                <p className="walk-note">Voice fallback: continuing in text.</p>
+                <input
+                  className="walk-text"
+                  value={textTurn}
+                  onChange={(event) => setTextTurn(event.target.value)}
+                  placeholder="Type to Buzz"
+                  aria-label="Type to Buzz"
+                />
+              </form>
+            ) : null}
+            {planError ? <p className="walk-note">{planError}</p> : null}
+            {walkCard === "look" && !later ? (
+              <div className="walk-nudge" id="nudge">
+                <p className="v6-eyebrow">Design Week · 5–13 Dec 2026</p>
+                <h2>Hey Woody, we’re in luck!</h2>
+                <p>
+                  Design Week is happening at the City Arts &amp; Cultural Centre. I know you love art and design, and
+                  tomorrow is the last day. Shall we check it out?
+                </p>
+                {nudge ? (
+                  <div>
+                    <p className="walk-note">Live nudge: {nudge.text}</p>
+                    {nudge.sources.length ? (
+                      <ul className="walk-sources">
+                        {nudge.sources.map((source) => (
+                          <li key={source.id}>
+                            <a href={source.url} target="_blank" rel="noreferrer">
+                              {source.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="walk-note">{plan?.evidenceLabel || "No live source"}</p>
+                    )}
+                  </div>
                 ) : null}
-                <PrimaryButton onClick={() => setScreen("wonder")}>Look closer</PrimaryButton>
-                <button type="button" className="mt-1 min-h-11 w-full text-[13px] text-muted" onClick={() => setLater(true)}>
-                  Keep walking
+                <button type="button" className="wander-start" onClick={() => openPlace(1)}>
+                  Explore Design Week ↗
                 </button>
-              </div>
-            ) : (
-              <div className="mt-3">
-                <PrimaryButton onClick={() => setScreen("wonder")}>Look closer</PrimaryButton>
+                <button type="button" className="walk-textbtn" onClick={() => setLater(true)}>
+                  Maybe later
+                </button>
                 <button
                   type="button"
-                  className="mt-2 min-h-11 w-full rounded-2xl border border-purple text-[15px] text-purple"
-                  disabled={conversation.status === "connecting"}
-                  onClick={() => conversation.status === "connected" ? void conversation.endSession() : void startVoice()}
+                  className="walk-textbtn"
+                  onClick={() => {
+                    const next = replay ? replayIndex + 4 : replayIndex;
+                    setReplay(true);
+                    setReplayIndex(next);
+                    const point = sampleRoute(selectedRoute, next);
+                    if (point) {
+                      setUser(point);
+                      void sendEvent("replay", point, 8);
+                    }
+                  }}
                 >
-                  {conversation.status === "connected" ? "Done talking" : "Talk with Buzz"}
+                  {replay ? "Location replay · next step" : "Location replay"}
                 </button>
-                <div className="mt-2 flex justify-between text-[13px] text-muted">
-                  <button type="button" className="min-h-11" onClick={() => setScreen("pause")}>
-                    A quiet moment
-                  </button>
-                  <button
-                    type="button"
-                    className="min-h-11"
-                    onClick={() => {
-                      setReplay(true);
-                      const point = currentPlace;
-                      if (point) {
-                        setUser(point);
-                        void sendEvent("replay", point, 8);
-                      }
-                    }}
-                  >
-                    {replay ? "Replay stop again" : "Replay location at stop"}
-                  </button>
-                </div>
+              </div>
+            ) : walkCard === "look" && later ? (
+              <button type="button" className="walk-chip" onClick={() => setScreen("wonder")}>
+                Explore with Buzz
+              </button>
+            ) : (
+              <div className="walk-nudge" id="quietnudge">
+                <h2>Hey Woody, slow down a little.</h2>
+                <p>Hear those birds? Let’s put the destination aside for a moment.</p>
+                <button type="button" className="walk-thumb" onClick={() => setScreen("pause")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="walk-thumb-art" src={v6Photo(12)} alt="Leafy Chiang Mai lane" />
+                  <span>
+                    take a little pause ↗<small>Listen to the city around us</small>
+                  </span>
+                </button>
+                <button type="button" className="walk-chip" onClick={() => setWalkCard("look")}>
+                  Keep wandering
+                </button>
               </div>
             )}
           </div>
+          <nav className="wander-nav" aria-label="Primary">
+            {(
+              [
+                ["Wander", "wander"],
+                ["Wonder", "wonder"],
+                ["Remember", "memory"],
+              ] as const
+            ).map(([label, target], index) => (
+              <button
+                key={label}
+                type="button"
+                className={index === 0 ? "on" : undefined}
+                onClick={() => {
+                  if (target === "memory") {
+                    openMemory(false);
+                    return;
+                  }
+                  setScreen(target === "wander" ? "wander" : target);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  {index === 1 ? <circle cx="12" cy="12" r="8" /> : null}
+                  <path d={NAV_ICONS[index]} />
+                </svg>
+                {label}
+              </button>
+            ))}
+          </nav>
         </section>
       ) : null}
 
       {screen === "wonder" ? (
-        <section className="relative min-h-dvh bg-[#c7c4b8]">
-          <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" playsInline muted />
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Captured detail" className="absolute inset-0 h-full w-full object-cover" />
-          ) : null}
-          {!photo && <div className="camera-reticle" aria-hidden="true" />}
-          <div className="absolute top-[57px] right-[18px] left-[18px] z-10 flex items-center justify-between">
-            <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("walk")}>
-              ‹
-            </button>
-            <div className="rounded-glass border border-glass-border bg-glass px-3 py-2 text-[12px]">Photo view</div>
-            <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => { void loadMemories(); setScreen("memory"); }}>
-              ☆
-            </button>
-          </div>
-          <div className="absolute right-5 bottom-[90px] left-5 z-10">
-            <div className="rounded-glass border border-glass-border bg-glass p-4 backdrop-blur-lg">
-              <div className="flex items-center gap-3">
-                <Orb />
-                <div>
-                  <strong>Wonder with Buzz</strong>
-                  <p className="text-[12px] text-muted">Curious about something?</p>
-                </div>
-              </div>
-              {cameraError ? <p className="mt-2 text-[12px] text-body-2">{cameraError}</p> : null}
-              <div className="mt-3 flex flex-col gap-2">
-                <Chip onClick={() => void enableCamera()}>Enable camera</Chip>
-                <Chip onClick={() => fileRef.current?.click()}>Upload a photo</Chip>
-                <label className="text-xs text-purple" htmlFor="photo-question">Your question</label>
-                <input id="photo-question" aria-label="Question for Buzz" value={question} maxLength={800} onChange={event => setQuestion(event.target.value)} className="min-h-11 border-b border-line text-sm" />
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  void compressImage(file).then(setPhoto).catch((error: unknown) => {
-                    setCameraError(error instanceof Error ? error.message : "Could not read the photo.");
-                  });
-                }}
-              />
-            </div>
-            <div className="mt-4 flex items-center justify-center gap-4">
-              <button
-                type="button"
-                aria-label="Capture a photo"
-                onClick={() => {
-                  void captureFrame().then(() => undefined);
-                }}
-                className="h-[58px] w-[58px] rounded-full border-4 border-white bg-green shadow-[inset_0_0_0_4px_#4d2d66]"
-              />
-              <PrimaryButton disabled={asking || !question.trim()} onClick={() => void askBuzz()}>
-                {asking ? "Asking…" : "Ask Buzz"}
-              </PrimaryButton>
-            </div>
-          </div>
-        </section>
+        <WonderScreen
+          photo={photo}
+          asking={asking}
+          askError={askError}
+          pill={isTemplePhoto(photo) ? DEMO_PILL : "◉  Photo view"}
+          placeLabel={isTemplePhoto(photo) ? TEMPLE_NAME : null}
+          onPhoto={(dataUrl) => {
+            setPhoto(dataUrl);
+            setAnswer(null);
+            setAnswerFallback(false);
+            setMore(null);
+            setAskError(null);
+          }}
+          onBack={() => setScreen("walk")}
+          onMemories={() => openMemory(false)}
+          onWander={() => setScreen("wander")}
+          onAsk={() => void askBuzz("What is this, and why is it here?", { requirePhoto: true })}
+        />
       ) : null}
 
       {screen === "story" ? (
-        <section className="relative min-h-dvh">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
-          ) : (
-            <div className="absolute inset-0 bg-[#c7c4b8]" />
-          )}
-          <button type="button" className="absolute top-[57px] left-[18px] z-10 grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("wonder")}>
-            ‹
-          </button>
-          <div className="absolute right-0 bottom-0 left-0 z-10 max-h-[85dvh] overflow-y-auto rounded-t-[28px] border border-line-sheet bg-paper px-[19px] pt-3 pb-[77px]">
-            <div className="mx-auto mb-3 h-1 w-8 rounded bg-line" />
-            <div className="flex items-center gap-3">
-              <Orb />
-              <div>
-                <strong>Buzz</strong>
-                <p className="text-[12px] text-muted">A little story for you</p>
-              </div>
-            </div>
-            <h1 className="mt-4 font-hand text-[26px] text-purple">a closer look.</h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{answer}</p>
-            {sources.length ? (
-              <ul className="mt-3 space-y-1 text-[13px]">
-                {sources.map((source) => (
-                  <li key={source.id}>
-                    <a className="text-purple underline" href={source.url} target="_blank" rel="noreferrer">
-                      {source.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {answerUncertain && <p className="wander-note">Buzz is uncertain about this detail.</p>}
-            {!sources.length && <p className="wander-note">No live source</p>}
-            {voiceLabel && <p role="status" className="wander-note">{voiceLabel}</p>}
-            {caption ? <p className="mt-3 text-[14px] text-purple">{caption}</p> : null}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {voiceStatus === "connected"
-                ? <Chip onClick={() => void conversation.endSession()}>Done talking</Chip>
-                : <Chip onClick={() => void startVoice()}>{voiceStatus === "connecting" ? "Connecting…" : "Talk with Buzz"}</Chip>}
-              {voiceStatus !== "connected" && <button id="read-buzz-answer" type="button" disabled={reading} onClick={() => void readAloud()} className="min-h-11 rounded-chip border border-line px-3 text-[13px] text-purple">{reading ? "Reading…" : "Read aloud"}</button>}
-              <Chip onClick={() => setScreen("walk")}>Back to the map</Chip>
-            </div>
-            <label className="mt-3 block text-[12px] text-muted">
-              Text follow-up
-              <input
-                value={textTurn}
-                onChange={(event) => setTextTurn(event.target.value)}
-                className="mt-1 w-full border-b border-ink bg-transparent py-2 text-[14px] outline-none"
-              />
-            </label>
-            <Chip
-              onClick={() => {
-                if (conversation.status === "connected" && textTurn.trim()) {
-                  conversation.sendUserMessage(textTurn.trim());
-                  setTextTurn("");
-                  return;
-                }
-                if (textTurn.trim()) {
-                  void askBuzz(textTurn, true);
-                }
-              }}
-            >
-              {asking ? "Asking…" : "Send text"}
-            </Chip>
-            <PrimaryButton onClick={() => setScreen("save")}>Remember this moment</PrimaryButton>
-          </div>
-        </section>
+        <StoryScreen
+          photo={photo}
+          paragraphs={
+            answerFallback && isTemplePhoto(photo)
+              ? TEMPLE_STORY
+              : (answer || "")
+                  .split(/\n\n+/)
+                  .map((part) => part.trim())
+                  .filter(Boolean)
+          }
+          fallback={answerFallback}
+          more={more}
+          asking={asking}
+          sources={answerFallback ? [] : sources}
+          onBack={() => setScreen("wonder")}
+          onMore={() =>
+            void askBuzz(
+              isTemplePhoto(photo)
+                ? "Tell me more about Wat Phra Singh and the Phra Singh Buddha image."
+                : "Tell me more about what is in this photo, and why it is here.",
+              { more: true },
+            )
+          }
+          onMap={() => setScreen("walk")}
+          onRemember={() => setScreen("save")}
+          onWander={() => setScreen("wander")}
+          onMemory={() => openMemory(false)}
+        />
       ) : null}
 
       {screen === "save" ? (
-        <section className="min-h-dvh px-5 pt-[61px] pb-10">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("story")}>
-            ‹
-          </button>
-          <p className="mt-4 text-[12px] font-[550] text-purple">A moment worth keeping</p>
-          <h1 className="mt-2 font-hand text-[28px] text-purple">a moment to keep.</h1>
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="mt-4 h-[185px] w-full rounded-photo object-cover" />
-          ) : (
-            <div className="mt-4 h-[185px] rounded-photo bg-[#e8e4d8]" />
-          )}
-          <h2 className="mt-4 font-hand text-[21px]">{currentPlace?.name}</h2>
-          <label className="mt-4 block text-[12px] text-muted" htmlFor="reflection">
-            Your reflection
-          </label>
-          <textarea
-            id="reflection"
-            rows={3}
-            value={reflection}
-            onChange={(event) => setReflection(event.target.value)}
-            className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[15px] outline-none"
-          />
-          <div className="mt-4 flex items-center gap-3">
-            <Orb />
-            <p className="text-[12px] text-purple">I’ll remember this with you after you confirm.</p>
-          </div>
-          <PrimaryButton disabled={saving || !reflection.trim()} onClick={() => void saveMoment()}>
-            {saving ? "Saving…" : "Save to our memories"}
-          </PrimaryButton>
-        </section>
+        <SaveScreen
+          photo={photo}
+          placeName={isTemplePhoto(photo) ? TEMPLE_NAME : plan?.pois[0]?.name || plan?.destination.name || TEMPLE_NAME}
+          meta={TEMPLE_META}
+          reflection={reflection}
+          saving={saving}
+          onReflection={setReflection}
+          onBack={() => setScreen("story")}
+          onSave={() => void saveMoment()}
+        />
       ) : null}
 
       {screen === "pause" ? (
-        <section className="min-h-dvh bg-paper px-5 pt-[60px] pb-10">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("walk")}>
-            ‹
-          </button>
-          <p className="mt-4 text-[12px] font-[550] text-purple">wonder · a little pause</p>
-          <h1 className="mt-3 font-hand text-[29px] font-medium text-purple">listen for a moment.</h1>
-          <div className="mt-4 flex h-72 items-end rounded-[5px] bg-[#253a23] p-4 text-paper">
-            <p className="text-[15px] leading-[1.5]">Phone down. No recording. Just the street you are already on.</p>
-          </div>
-          <div className="mt-4 flex items-center gap-3">
-            <Orb />
-            <strong>Buzz</strong>
-          </div>
-          <p className="mt-3 text-[15px] leading-[1.5] text-purple">
-            Nothing to look up. Nothing to rush towards. When you are ready, keep the feeling or continue the walk.
-          </p>
-          <PrimaryButton
-            onClick={() => setScreen("save")}
-          >
-            Keep this moment
-          </PrimaryButton>
-          <button
-            type="button"
-            className="mt-2 min-h-11 w-full rounded-chip border border-line text-[13px] text-purple"
-            onClick={() => setScreen("walk")}
-          >
-            Continue our walk
-          </button>
-        </section>
+        <BirdScreen
+          onBack={() => leaveBird(false)}
+          onContinue={() => leaveBird(false)}
+          onKeep={() => leaveBird(true)}
+        />
       ) : null}
 
       {screen === "memory" ? (
-        <section className="absolute inset-0 z-10 overflow-auto bg-paper px-[20px] pt-[58px] pb-24">
-          <p className="text-[12px] font-[550] text-purple">the places we’ve been</p>
-          <h1 className="mt-1 font-hand text-[28px] text-purple">our little adventures.</h1>
-          <p className="wander-note">{journalLabel} · Keyword retrieval</p>
-          {memories.length === 0 ? (
-            <p className="mt-4 text-[14px] leading-relaxed text-muted">Places you keep with Buzz will gather here.</p>
-          ) : (
-            <div className="journal-grid mt-4">
-              {memories.map((memory) => (
-                <button
-                  key={memory.id}
-                  type="button"
-                  className="journal-card min-h-11 bg-transparent p-0 text-left text-[12px] text-purple"
-                  onClick={() => {
-                    setSelectedMemory(memory);
-                    setScreen("detail");
-                  }}
-                >
-                  {photos[memory.id] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photos[memory.id]} alt="" className="mb-1 h-24 w-full rounded-[3px] object-cover" />
-                  ) : (
-                    <span className="mb-1 grid h-24 w-full place-items-center rounded-[3px] bg-green text-[28px] text-purple">✧</span>
-                  )}
-                  <span className="block">{memory.placeName || memory.placeId}</span>
-                  <span className="mt-1 block text-[11px] text-muted">{memory.reflection}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+        <MemoryScreen
+          memories={memories}
+          photos={photos}
+          sampleJournal={sampleJournal}
+          journalLabel={journalLabel}
+          onFind={() => setScreen("wander")}
+          onOpenDetail={(memory) => {
+            setSelectedMemory(memory);
+            setScreen("detail");
+          }}
+          onFuture={() => void openFuture()}
+          onNavigate={(target) => {
+            if (target === "memory") openMemory(false);
+            else setScreen(target);
+          }}
+        />
       ) : null}
 
-      {screen === "detail" && selectedMemory ? (
-        <section className="min-h-dvh overflow-auto px-5 pt-[61px] pb-24">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("memory")}>
-            ‹
-          </button>
-          <h1 className="mt-4 font-hand text-[28px] text-purple">the things we almost missed.</h1>
-          <h2 className="mt-4 font-hand text-[21px]">{selectedMemory.placeName || selectedMemory.placeId}</h2>
-          <p className="mt-3 font-hand text-[18px] text-purple">“{selectedMemory.reflection}”</p>
-          <p className="mt-2 text-[13px] text-body-2">{selectedMemory.observedFact}</p>
-          <div className="mt-5 flex items-center gap-3">
-            <Orb />
-            <div>
-              <strong>Buzz remembers</strong>
-              <p className="text-[12px] text-muted">Kept with you</p>
-            </div>
-          </div>
-          <PrimaryButton onClick={() => setScreen(journeyId ? "walk" : "wander")}>Return to Wander</PrimaryButton>
-          <Chip onClick={() => void recall()}>Ask Buzz about this later</Chip>
-        </section>
+      {screen === "detail" ? (
+        <DetailScreen
+          memory={selectedMemory}
+          photo={selectedMemory ? photos[selectedMemory.id] : undefined}
+          sample={!selectedMemory}
+          onBack={() => openMemory(sampleJournal && memories.length === 0)}
+          onWalkAgain={() => void walkThisPathwayAgain()}
+          onPreview={() => void openFuture()}
+          onNavigate={(target) => {
+            if (target === "memory") openMemory(false);
+            else setScreen(target);
+          }}
+        />
       ) : null}
 
       {screen === "future" ? (
-        <div className="absolute right-0 bottom-0 left-0 z-10 max-h-[85dvh] overflow-y-auto rounded-t-[28px] border border-line-sheet bg-paper px-[19px] pt-3 pb-8">
-          <div className="flex items-center gap-3">
-            <Orb />
-            <div>
-              <strong>Buzz remembers</strong>
-              <p className="text-[12px] text-muted">From a walk you shared</p>
-            </div>
-          </div>
-          <h1 className="mt-4 font-hand text-[26px] text-purple">Remember this street?</h1>
-          <p className="mt-3 text-[15px] leading-[1.45] text-purple">
-            {recalling ? "Looking up your saved reflection…" : recallText}
-          </p>
-          <blockquote className="my-4 border-l-2 border-green pl-3 text-sm">{selectedMemory?.reflection}</blockquote>
-          <p className="wander-note">{journalLabel} · Keyword retrieval</p>
-          <label className="mt-3 block text-sm">Ask about this memory
-            <input value={textTurn} onChange={event => setTextTurn(event.target.value)} className="mt-1 block min-h-11 w-full border-b border-line" />
-          </label>
-          <PrimaryButton disabled={recalling || !textTurn.trim()} onClick={() => void recall(textTurn)}>Ask Buzz</PrimaryButton>
-          <Chip onClick={() => setScreen("detail")}>Revisit our memory</Chip>
-        </div>
+        <FutureScreen
+          memory={recallMemory}
+          sample={!recallMemory}
+          retrievalLabel={retrievalLabel}
+          onRevisit={() => {
+            if (recallMemory) setSelectedMemory(recallMemory);
+            setScreen("detail");
+          }}
+          onKeep={() => setScreen(journeyId ? "walk" : "wander")}
+          onEnd={() => setScreen("closing")}
+        />
+      ) : null}
+
+      {showClosing ? (
+        <ClosingScreen
+          onNewWander={() => {
+            if (window.location.hash === "#closing" || window.location.hash === "#b") {
+              window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+            }
+            setScreen("wander");
+          }}
+        />
       ) : null}
 
       {navVisible ? (
@@ -1173,21 +1093,30 @@ function AppShell() {
               className={`min-h-11 w-[31%] text-[11px] ${activeTab === index ? "font-bold text-purple" : "text-[#807a70]"}`}
               onClick={() => {
                 if (index === 2) {
-                  void loadMemories();
-                  try {
-                    setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-                  } catch {
-                    setPhotos({});
-                  }
+                  openMemory(false);
+                  return;
                 }
-                if (index === 1 && !journeyId) { showToast("Start a walk to use Wonder."); setScreen("wander"); return; }
-                setScreen(index === 0 ? (journeyId ? "walk" : "wander") : index === 1 ? "wonder" : "memory");
+                setScreen(index === 0 ? (journeyId ? "walk" : "wander") : "wonder");
               }}
             >
               {label}
             </button>
           ))}
         </nav>
+      ) : null}
+
+      {placeStop ? (
+        <V6Place
+          key={placeStop.id}
+          stop={placeStop}
+          onClose={() => setPlaceId(null)}
+          onPrimary={() => {
+            const action = placeStop.action;
+            setPlaceId(null);
+            if (action === "wonder") setScreen("wonder");
+            if (action === "bird") setScreen("pause");
+          }}
+        />
       ) : null}
 
       {toast ? (
