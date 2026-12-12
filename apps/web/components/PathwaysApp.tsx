@@ -18,6 +18,12 @@ import {
   type PlanResponse,
   type RouteLeg,
 } from "@/lib/api";
+import {
+  DetailScreen,
+  FutureScreen,
+  MemoryScreen,
+  readStoredPhotos,
+} from "@/components/RememberScreens";
 import WonderScreen from "@/components/WonderScreen";
 
 type Screen =
@@ -168,8 +174,11 @@ function sampleRoute(route: RouteLeg | null, index: number): LatLng | null {
 
 function useClosingLink() {
   return useSyncExternalStore(
-    () => () => undefined,
-    () => window.location.hash === "#closing",
+    (onStoreChange) => {
+      window.addEventListener("hashchange", onStoreChange);
+      return () => window.removeEventListener("hashchange", onStoreChange);
+    },
+    () => window.location.hash === "#closing" || window.location.hash === "#b",
     () => false,
   );
 }
@@ -203,6 +212,10 @@ function AppShell() {
   const [reflection, setReflection] = useState("");
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [selectedMemory, setSelectedMemory] = useState<MemoryRecord | null>(null);
+  const [journalLabel, setJournalLabel] = useState<string | null>(null);
+  const [retrievalLabel, setRetrievalLabel] = useState<string | null>(null);
+  const [recallMemory, setRecallMemory] = useState<MemoryRecord | null>(null);
+  const [sampleJournal, setSampleJournal] = useState(false);
   const [voiceLabel, setVoiceLabel] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [textTurn, setTextTurn] = useState("");
@@ -232,9 +245,21 @@ function AppShell() {
     try {
       const result = await api.memories(query);
       setMemories(result.memories);
+      setJournalLabel(result.journalLabel);
+      if (query) setRetrievalLabel(result.retrievalLabel);
+      return result.memories;
     } catch {
+      setJournalLabel("Memory fallback · saved on this device");
+      if (query) setRetrievalLabel("Memory fallback · saved on this device");
       const local = window.localStorage.getItem("pathways-memories");
-      if (local) setMemories(JSON.parse(local) as MemoryRecord[]);
+      if (!local) return [] as MemoryRecord[];
+      try {
+        const parsed = JSON.parse(local) as MemoryRecord[];
+        setMemories(parsed);
+        return parsed;
+      } catch {
+        return [] as MemoryRecord[];
+      }
     }
   }, []);
 
@@ -500,13 +525,76 @@ function AppShell() {
       window.localStorage.setItem("pathways-photos", JSON.stringify(stored));
     }
     showToast("Saved to our memories");
+    setSampleJournal(false);
     setScreen("memory");
   }
 
-  async function recall() {
-    await loadMemories(selectedMemory?.placeName || destQuery);
+  function openMemory(sample = false) {
+    setSampleJournal(sample);
+    void loadMemories();
+    setPhotos(readStoredPhotos());
+    setScreen("memory");
+  }
+
+  async function openFuture() {
+    const query = selectedMemory?.reflection || selectedMemory?.placeName || "this street";
+    const rows = await loadMemories(query);
+    const preferred = rows.find((row) => row.id === selectedMemory?.id) || rows[0] || selectedMemory;
+    setRecallMemory(preferred || null);
     setScreen("future");
   }
+
+  async function walkThisPathwayAgain() {
+    if (!plan?.hidden) {
+      setScreen(journeyId ? "walk" : "wander");
+      return;
+    }
+    setMode("hidden_discoveries");
+    try {
+      const created = await api.createJourney({
+        selectedRoute: plan.hidden.leg,
+        mode: "hidden_discoveries",
+        origin: { lat: plan.origin.lat, lng: plan.origin.lng },
+        destination: { lat: plan.destination.lat, lng: plan.destination.lng },
+        originName: plan.origin.name,
+        destinationName: plan.destination.name,
+        baseline: plan.baseline,
+        pois: plan.pois,
+        evidence: plan.evidence,
+      });
+      setJourneyId(created.journeyId);
+      setReplay(false);
+      setReplayIndex(0);
+      setNudge(null);
+      setLater(false);
+      setWalkCard("quiet");
+      setScreen("walk");
+    } catch {
+      setScreen(journeyId ? "walk" : "wander");
+    }
+  }
+
+  useEffect(() => {
+    function openFromHash() {
+      const hash = window.location.hash.replace(/^#/, "").toLowerCase();
+      if (hash === "9" || hash === "scene9") {
+        openMemory(true);
+      } else if (hash === "memory") {
+        openMemory(false);
+      } else if (hash === "detail") {
+        setScreen("detail");
+      } else if (hash === "future" || hash === "a") {
+        void openFuture();
+      } else if (hash === "closing" || hash === "b") {
+        setScreen("closing");
+      }
+    }
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+    // Hash jumps are the prototype scene keys. openMemory and openFuture close over the latest save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function leaveBird(remember: boolean) {
     if (remember) {
@@ -527,10 +615,10 @@ function AppShell() {
 
   const placeStop = placeId === null || (screen !== "wander" && screen !== "walk") ? null : v6Stop(placeId);
   const closingLink = useClosingLink();
-  const showClosing = screen === "closing" || (closingLink && screen === "splash");
-  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder", "closing"].includes(
+  const showClosing = screen === "closing" || closingLink;
+  const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder", "memory", "detail", "closing"].includes(
     screen,
-  );
+  ) && !showClosing;
   const activeTab =
     screen === "wonder" || screen === "story" ? 1 : screen === "memory" || screen === "detail" ? 2 : 0;
 
@@ -625,12 +713,8 @@ function AppShell() {
                 className={index === 0 ? "on" : undefined}
                 onClick={() => {
                   if (target === "memory") {
-                    void loadMemories();
-                    try {
-                      setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-                    } catch {
-                      setPhotos({});
-                    }
+                    openMemory(false);
+                    return;
                   }
                   setScreen(target);
                 }}
@@ -799,12 +883,8 @@ function AppShell() {
                 className={index === 0 ? "on" : undefined}
                 onClick={() => {
                   if (target === "memory") {
-                    void loadMemories();
-                    try {
-                      setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-                    } catch {
-                      setPhotos({});
-                    }
+                    openMemory(false);
+                    return;
                   }
                   setScreen(target === "wander" ? "wander" : target);
                 }}
@@ -830,15 +910,7 @@ function AppShell() {
             setAskError(null);
           }}
           onBack={() => setScreen("walk")}
-          onMemories={() => {
-            void loadMemories();
-            try {
-              setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-            } catch {
-              setPhotos({});
-            }
-            setScreen("memory");
-          }}
+          onMemories={() => openMemory(false)}
           onWander={() => setScreen("wander")}
           onAsk={() => void askBuzz("What is this, and why is it here?", { requirePhoto: true })}
         />
@@ -954,89 +1026,57 @@ function AppShell() {
       ) : null}
 
       {screen === "memory" ? (
-        <section className="absolute inset-0 z-10 overflow-auto bg-paper px-[20px] pt-[58px] pb-24">
-          <p className="text-[12px] font-[550] text-purple">the places we’ve been</p>
-          <h1 className="mt-1 font-hand text-[28px] text-purple">our little adventures.</h1>
-          {memories.length === 0 ? (
-            <p className="mt-4 text-[14px] leading-relaxed text-muted">Places you keep with Buzz will gather here.</p>
-          ) : (
-            <div className="journal-grid mt-4">
-              {memories.map((memory) => (
-                <button
-                  key={memory.id}
-                  type="button"
-                  className="journal-card min-h-11 bg-transparent p-0 text-left text-[12px] text-purple"
-                  onClick={() => {
-                    setSelectedMemory(memory);
-                    setScreen("detail");
-                  }}
-                >
-                  {photos[memory.id] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photos[memory.id]} alt="" className="mb-1 h-24 w-full rounded-[3px] object-cover" />
-                  ) : (
-                    <span className="mb-1 grid h-24 w-full place-items-center rounded-[3px] bg-green text-[28px] text-purple">✧</span>
-                  )}
-                  <span className="block">{memory.placeName || memory.placeId}</span>
-                  <span className="mt-1 block text-[11px] text-muted">{memory.reflection}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+        <MemoryScreen
+          memories={memories}
+          photos={photos}
+          sampleJournal={sampleJournal}
+          journalLabel={journalLabel}
+          onFind={() => setScreen("wander")}
+          onOpenDetail={(memory) => {
+            setSelectedMemory(memory);
+            setScreen("detail");
+          }}
+          onFuture={() => void openFuture()}
+          onNavigate={(target) => {
+            if (target === "memory") openMemory(false);
+            else setScreen(target);
+          }}
+        />
       ) : null}
 
-      {screen === "detail" && selectedMemory ? (
-        <section className="min-h-dvh overflow-auto px-5 pt-[61px] pb-24">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-glass border border-glass-border bg-glass" onClick={() => setScreen("memory")}>
-            ‹
-          </button>
-          <h1 className="mt-4 font-hand text-[28px] text-purple">the things we almost missed.</h1>
-          <h2 className="mt-4 font-hand text-[21px]">{selectedMemory.placeName || selectedMemory.placeId}</h2>
-          <p className="mt-3 font-hand text-[18px] text-purple">“{selectedMemory.reflection}”</p>
-          <p className="mt-2 text-[13px] text-body-2">{selectedMemory.observedFact}</p>
-          <div className="mt-5 flex items-center gap-3">
-            <Orb />
-            <div>
-              <strong>Buzz remembers</strong>
-              <p className="text-[12px] text-muted">Kept with you</p>
-            </div>
-          </div>
-          <PrimaryButton onClick={() => setScreen("walk")}>Walk this pathway again</PrimaryButton>
-          <Chip onClick={() => void recall()}>Ask Buzz about this later</Chip>
-        </section>
+      {screen === "detail" ? (
+        <DetailScreen
+          memory={selectedMemory}
+          photo={selectedMemory ? photos[selectedMemory.id] : undefined}
+          sample={!selectedMemory}
+          onBack={() => openMemory(sampleJournal && memories.length === 0)}
+          onWalkAgain={() => void walkThisPathwayAgain()}
+          onPreview={() => void openFuture()}
+          onNavigate={(target) => {
+            if (target === "memory") openMemory(false);
+            else setScreen(target);
+          }}
+        />
       ) : null}
 
       {screen === "future" ? (
-        <div className="absolute right-0 bottom-0 left-0 z-10 rounded-t-[28px] border border-line-sheet bg-paper px-[19px] pt-3 pb-8">
-          <div className="flex items-center gap-3">
-            <Orb />
-            <div>
-              <strong>Buzz remembers</strong>
-              <p className="text-[12px] text-muted">From a walk you shared</p>
-            </div>
-          </div>
-          <h1 className="mt-4 font-hand text-[26px] text-purple">Remember this street?</h1>
-          <p className="mt-3 text-[15px] leading-[1.45] text-purple">
-            {memories[0]
-              ? `You saved ${memories[0].placeName || "a stop"} and wrote: “${memories[0].reflection}”`
-              : "Walk somewhere together, then ask Buzz about it."}
-          </p>
-          <PrimaryButton onClick={() => setScreen(memories[0] ? "detail" : "memory")}>Revisit our memory</PrimaryButton>
-          <button
-            type="button"
-            className="mt-2 min-h-11 w-full rounded-chip border border-line bg-transparent text-[13px] text-purple"
-            onClick={() => setScreen("closing")}
-          >
-            End this wander
-          </button>
-        </div>
+        <FutureScreen
+          memory={recallMemory}
+          sample={!recallMemory}
+          retrievalLabel={retrievalLabel}
+          onRevisit={() => {
+            if (recallMemory) setSelectedMemory(recallMemory);
+            setScreen("detail");
+          }}
+          onKeep={() => setScreen(journeyId ? "walk" : "wander")}
+          onEnd={() => setScreen("closing")}
+        />
       ) : null}
 
       {showClosing ? (
         <ClosingScreen
           onNewWander={() => {
-            if (window.location.hash === "#closing") {
+            if (window.location.hash === "#closing" || window.location.hash === "#b") {
               window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
             }
             setScreen("wander");
@@ -1053,14 +1093,10 @@ function AppShell() {
               className={`min-h-11 w-[31%] text-[11px] ${activeTab === index ? "font-bold text-purple" : "text-[#807a70]"}`}
               onClick={() => {
                 if (index === 2) {
-                  void loadMemories();
-                  try {
-                    setPhotos(JSON.parse(window.localStorage.getItem("pathways-photos") || "{}") as Record<string, string>);
-                  } catch {
-                    setPhotos({});
-                  }
+                  openMemory(false);
+                  return;
                 }
-                setScreen(index === 0 ? (journeyId ? "walk" : "wander") : index === 1 ? "wonder" : "memory");
+                setScreen(index === 0 ? (journeyId ? "walk" : "wander") : "wonder");
               }}
             >
               {label}
