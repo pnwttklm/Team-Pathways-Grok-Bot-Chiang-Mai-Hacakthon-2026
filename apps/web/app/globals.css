@@ -1644,3 +1644,289 @@ body {
   outline: 2px solid var(--color-green);
   outline-offset: 3px;
 }
+
+/* v6 pitch scene 6 — Wat Phra Singh (wonder, story, save).
+   Append-only so splash, wander, walk and bird rules above stay as they are. */
+.wonder .wonder-controls {
+  bottom: 87px;
+}
+
+.wonder .wonder-card {
+  border-radius: 18px;
+  background: #fbf8edee;
+}
+
+.wonder .wonder-label {
+  background: #10101488;
+  color: #f7f6f2;
+}
+
+.v6-story,
+.v6-save {
+  position: absolute;
+  inset: 0;
+  color: var(--color-ink);
+}
+
+.v6-story {
+  background: var(--color-cam);
+}
+
+.v6-story-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: 590px;
+  object-fit: cover;
+}
+
+/* Prototype .temple is 590px at the top of the camera, not a full-bleed crop. */
+.wonder img.wonder-media {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: 100%;
+  height: 590px;
+}
+
+.v6-story-empty {
+  background: var(--color-cam);
+}
+
+.v6-story .wonder-back {
+  position: absolute;
+  top: 57px;
+  left: 18px;
+  z-index: 5;
+}
+
+.v6-story .v6-sheet {
+  padding: 10px 22px 77px;
+}
+
+.v6-handle {
+  width: 32px;
+  height: 4px;
+  margin: 0 auto 11px;
+  border-radius: 5px;
+  background: #c9c1b1;
+}
+
+.v6-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v6-sheet-head strong {
+  display: block;
+  font-size: 13px;
+}
+
+.v6-eyebrow {
+  margin-top: 14px;
+  color: var(--color-purple);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.2px;
+}
+
+.v6-sheet-head .v6-eyebrow {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+.v6-muted {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.v6-story h1,
+.v6-save h1 {
+  margin: 16px 0 12px;
+  color: var(--color-ink);
+  font-family: var(--font-hand);
+  font-weight: 500;
+  letter-spacing: -1px;
+  line-height: 1.08;
+}
+
+.v6-story h1 {
+  font-size: 26px;
+}
+
+.v6-copy {
+  margin: 0;
+  color: var(--color-purple);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.v6-copy + .v6-copy {
+  margin-top: 10px;
+}
+
+.v6-fallback-label {
+  margin: 0 0 8px;
+  color: var(--color-purple);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.v6-more {
+  margin: 9px 0 0;
+  color: var(--color-purple);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.v6-sources {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.v6-sources a {
+  color: var(--color-purple);
+}
+
+.v6-chips {
+  display: flex;
+  gap: 8px;
+  margin: 13px 0;
+}
+
+.v6-story .v6-chip,
+.v6-primary {
+  min-height: 44px;
+}
+
+.v6-story .v6-chip {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  background: none;
+  padding: 10px 14px;
+  color: var(--color-purple);
+  font-size: 12px;
+}
+
+.v6-story .v6-chip:disabled {
+  opacity: 0.72;
+}
+
+.v6-story .v6-primary,
+.v6-save .v6-primary {
+  width: 100%;
+  border: 1.8px solid #24231e;
+  border-radius: 48% 45% 43% 49% / 48% 54% 46% 52%;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 14px;
+  color: var(--color-purple);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.v6-primary:hover:not(:disabled) {
+  background: var(--color-green);
+}
+
+.v6-primary:disabled {
+  opacity: 0.4;
+}
+
+.v6-save {
+  overflow: auto;
+  background: var(--color-paper);
+  padding: 61px 20px 90px;
+}
+
+.v6-save h1 {
+  margin: 8px 0 18px;
+  font-size: 31px;
+}
+
+.v6-save h2 {
+  margin-top: 16px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.v6-place-meta {
+  margin: 5px 0 15px;
+}
+
+.v6-memoryphoto {
+  height: 185px;
+  margin: 0 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e8e4d8;
+  transform: rotate(-1.2deg);
+}
+
+.v6-memoryphoto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 65%;
+}
+
+.v6-field {
+  width: 100%;
+  margin-top: 8px;
+  border: 0;
+  border-bottom: 1px solid #282822;
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 0;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.v6-buzz {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v6-buzz-save {
+  margin: 12px 0;
+}
+
+.v6-orb-sm {
+  width: 35px;
+  height: 35px;
+}
+
+.v6-orb-sm svg {
+  width: 18px;
+  height: 18px;
+}
+
+.v6-buzz-save p {
+  margin: 0;
+  color: var(--color-purple);
+  font-size: 12px;
+}
+
+.v6-story button:focus-visible,
+.v6-save button:focus-visible,
+.v6-save textarea:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
