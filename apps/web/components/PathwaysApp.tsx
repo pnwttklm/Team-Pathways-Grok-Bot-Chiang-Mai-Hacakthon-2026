@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ConversationProvider,
@@ -8,6 +7,9 @@ import {
 } from "@elevenlabs/react";
 import { BirdScreen } from "@/components/BirdScreen";
 import { ClosingScreen } from "@/components/ClosingScreen";
+import V6Map from "@/components/V6Map";
+import V6Place from "@/components/V6Place";
+import { v6Photo, v6Stop } from "@/components/v6Stops";
 import {
   api,
   type Evidence,
@@ -24,8 +26,6 @@ import {
 } from "@/components/RememberScreens";
 import WonderScreen from "@/components/WonderScreen";
 
-const MapCanvas = dynamic(() => import("./MapCanvas"), { ssr: false });
-
 type Screen =
   | "splash"
   | "wander"
@@ -41,21 +41,12 @@ type Screen =
 
 const DEMO_ORIGIN = "Tha Phae Gate";
 const DEMO_DEST = "Khao Soi Khun Yai";
-const WANDER_PAD = { top: 280, bottom: 400, left: 32, right: 32 };
-const WALK_PAD = { top: 170, bottom: 430, left: 36, right: 36 };
 
 const NAV_ICONS = [
   "M3 18Q9 6 15 12T21 3M3 18l5 1M21 3l-1 5",
   "M12 2v4M12 18v4M2 12h4M18 12h4",
   "M12 20S3 15 3 8a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 7-9 12-9 12Z",
 ];
-
-function legClock(leg: RouteLeg) {
-  return {
-    minutes: String(Math.max(1, Math.round(leg.durationSeconds / 60))),
-    km: (leg.distanceMeters / 1000).toFixed(1),
-  };
-}
 
 function WanderRoute({
   title,
@@ -144,11 +135,6 @@ function Chip({
   );
 }
 
-function placeTitle(name?: string | null) {
-  const trimmed = name?.split(",")[0]?.trim();
-  return trimmed || "your destination";
-}
-
 function WalkOrb() {
   return (
     <span className="walk-orb" aria-hidden>
@@ -157,18 +143,6 @@ function WalkOrb() {
         <path d="M18.2 13.2c.18 1.5.7 2.15 2.1 2.6-1.4.45-1.92 1.1-2.1 2.6-.18-1.5-.7-2.15-2.1-2.6 1.4-.45 1.92-1.1 2.1-2.6z" />
       </svg>
     </span>
-  );
-}
-
-function LaneMark() {
-  return (
-    <svg className="walk-thumb-art" viewBox="0 0 76 64" aria-hidden>
-      <rect width="76" height="64" fill="var(--color-line)" />
-      <circle cx="16" cy="22" r="12" fill="var(--color-green)" stroke="var(--color-purple)" strokeWidth="1.4" />
-      <circle cx="60" cy="20" r="14" fill="var(--color-green)" stroke="var(--color-purple)" strokeWidth="1.4" />
-      <path d="M38 64c8-16 8-28 0-40" fill="none" stroke="var(--color-purple)" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="38" cy="18" r="5" fill="var(--color-paper)" stroke="var(--color-purple)" strokeWidth="1.4" />
-    </svg>
   );
 }
 
@@ -184,18 +158,18 @@ function Orb() {
   );
 }
 
+function useQuerySearch() {
+  return useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.search,
+    () => "",
+  );
+}
+
 function sampleRoute(route: RouteLeg | null, index: number): LatLng | null {
   if (!route?.geometry?.length) return null;
   const clamped = Math.max(0, Math.min(index, route.geometry.length - 1));
   return route.geometry[clamped];
-}
-
-function useMounted() {
-  return useSyncExternalStore(
-    () => () => undefined,
-    () => true,
-    () => false,
-  );
 }
 
 function useClosingLink() {
@@ -210,8 +184,10 @@ function useClosingLink() {
 }
 
 function AppShell() {
-  const mounted = useMounted();
+  const scene = new URLSearchParams(useQuerySearch()).get("scene") ?? "";
+  const [appliedScene, setAppliedScene] = useState("");
   const [screen, setScreen] = useState<Screen>("splash");
+  const [placeId, setPlaceId] = useState<number | null>(null);
   const [originQuery, setOriginQuery] = useState(DEMO_ORIGIN);
   const [destQuery, setDestQuery] = useState(DEMO_DEST);
   const [gpsDenied, setGpsDenied] = useState(false);
@@ -342,31 +318,20 @@ function AppShell() {
         extraMinutes: 15,
       });
       setPlan(result);
-      setMode("fast_track");
     } catch (error) {
       setPlan(null);
-      setPlanError(error instanceof Error ? error.message : "We couldn't find a walking path. Try another place.");
+      const raw = error instanceof Error ? error.message : "The live route did not come back.";
+      const offline = /failed|fetch|network|500|refused/i.test(raw);
+      setPlanError(
+        offline
+          ? "Route fallback: the live route did not come back. Showing the illustrated pathway."
+          : raw.toLowerCase().includes("fallback")
+            ? raw
+            : `Route fallback: ${raw}`,
+      );
     } finally {
       setPlanning(false);
     }
-  }
-
-  function locateMe() {
-    if (!navigator.geolocation) {
-      setGpsDenied(true);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-        setGpsDenied(false);
-        setUser(point);
-        setOriginQuery("Current location");
-        planRequest.current = `Current location\n${destQuery.trim()}`;
-        void findPathways({ originQuery: "Current location", origin: point });
-      },
-      () => setGpsDenied(true),
-    );
   }
 
   function refreshPlan() {
@@ -383,29 +348,56 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
-  async function startWalk() {
-    if (!plan || !selectedRoute) {
-      setPlanError("We couldn't find a walking path. Try another place.");
+  const stops: Record<string, number> = { cafe: 0, design: 1, gate: 3, khao: 4, sign: 6 };
+  if (scene && scene !== appliedScene) {
+    setAppliedScene(scene);
+    if (scene === "splash") setScreen("splash");
+    if (scene === "fastest") setScreen("wander");
+    if (scene === "pathway" || scene === "walk" || scene in stops) {
+      setMode("hidden_discoveries");
+      setScreen(scene === "walk" ? "walk" : "wander");
+    }
+    if (scene in stops) setPlaceId(stops[scene]);
+    if (scene === "bird") setScreen("pause");
+  }
+
+  function openPlace(id: number) {
+    if (id === 2) {
+      setPlaceId(null);
+      setScreen("wonder");
       return;
     }
-    if (mode === "hidden_discoveries" && !plan.hidden) return;
-    const created = await api.createJourney({
-      selectedRoute,
-      mode,
-      origin: { lat: plan.origin.lat, lng: plan.origin.lng },
-      destination: { lat: plan.destination.lat, lng: plan.destination.lng },
-      originName: plan.origin.name,
-      destinationName: plan.destination.name,
-      baseline: plan.baseline,
-      pois: plan.pois,
-      evidence: plan.evidence,
-    });
-    setJourneyId(created.journeyId);
+    setPlaceId(id);
+  }
+
+  async function startWalk() {
     setReplay(false);
     setReplayIndex(0);
     setNudge(null);
     setLater(false);
     setWalkCard("quiet");
+    setPlaceId(null);
+    if (plan && selectedRoute) {
+      try {
+        const created = await api.createJourney({
+          selectedRoute,
+          mode,
+          origin: { lat: plan.origin.lat, lng: plan.origin.lng },
+          destination: { lat: plan.destination.lat, lng: plan.destination.lng },
+          originName: plan.origin.name,
+          destinationName: plan.destination.name,
+          baseline: plan.baseline,
+          pois: plan.pois,
+          evidence: plan.evidence,
+        });
+        setJourneyId(created.journeyId);
+      } catch (error) {
+        const raw = error instanceof Error ? error.message : "Could not start the walk.";
+        setPlanError(raw.toLowerCase().includes("fallback") ? raw : `Route fallback: ${raw}`);
+      }
+    } else {
+      setPlanError((current) => current || "Route fallback: the live route did not come back. Showing the illustrated pathway.");
+    }
     setScreen("walk");
   }
 
@@ -621,6 +613,7 @@ function AppShell() {
     setScreen("walk");
   }
 
+  const placeStop = placeId === null || (screen !== "wander" && screen !== "walk") ? null : v6Stop(placeId);
   const closingLink = useClosingLink();
   const showClosing = screen === "closing" || closingLink;
   const navVisible = !["splash", "save", "future", "pause", "wander", "walk", "wonder", "memory", "detail", "closing"].includes(
@@ -632,45 +625,25 @@ function AppShell() {
   return (
     <main className="relative mx-auto h-dvh w-full max-w-[430px] overflow-hidden bg-paper text-ink shadow-[0_10px_44px_#24251c25]">
       {screen === "splash" && !showClosing ? (
-        <section className="flex h-full flex-col justify-between px-6 pt-16 pb-12">
-          <div>
-            <p className="font-hand text-[34px] leading-none tracking-[-1.6px] text-purple">Pathways</p>
-            <h1 className="mt-10 font-hand text-[32px] leading-tight text-purple">Walk the long way.</h1>
-            <p className="mt-4 max-w-[18rem] text-[16px] leading-relaxed text-ink-2">
-              A companion for the streets between where you are and where you are going.
-            </p>
-          </div>
-          <PrimaryButton onClick={() => setScreen("wander")}>Begin</PrimaryButton>
+        <section className="v6-splash" aria-label="Pathways">
+          <button type="button" className="v6-splash-go" aria-label="Start wandering" onClick={() => setScreen("wander")} />
         </section>
       ) : null}
 
       {screen === "wander" ? (
-        <section className="wander">
+        <section className="wander" aria-busy={planning}>
           <div className="absolute inset-0">
-            {mounted ? (
-              <MapCanvas
-                fitPadding={WANDER_PAD}
-                route={selectedRoute}
-                routeColor={mode === "hidden_discoveries" && plan?.hidden ? "#4d2d66" : "#777a83"}
-                altRoute={mode === "hidden_discoveries" && plan?.hidden ? plan.baseline : null}
-                origin={plan?.origin}
-                destination={plan?.destination}
-                pois={mode === "hidden_discoveries" && plan?.hidden ? plan.pois : []}
-                user={user}
-              />
-            ) : null}
+            <V6Map discovery={mode === "hidden_discoveries"} onPlace={openPlace} onBird={() => setScreen("pause")} />
           </div>
           <div className="wander-top">
             <p className="wander-wordmark">
               Pathways<span>.</span>
             </p>
-            <label className="wander-input">
-              <button type="button" className="wander-locate" aria-label="Use my location" onClick={locateMe}>
-                ↗
-              </button>
+            <label className="wander-input v6-origin">
+              <span aria-hidden>↗</span>
               <input
                 value={originQuery}
-                placeholder="current location"
+                aria-label="Starting place"
                 onChange={(event) => setOriginQuery(event.target.value)}
                 onBlur={refreshPlan}
               />
@@ -678,49 +651,44 @@ function AppShell() {
             <label className="wander-input">
               <input
                 value={destQuery}
-                placeholder="where to"
+                aria-label="Destination"
                 onChange={(event) => setDestQuery(event.target.value)}
                 onBlur={refreshPlan}
               />
             </label>
             {gpsDenied ? <p className="wander-note">Location is off. Type a starting place.</p> : null}
-            {planError ? <p className="wander-note">{planError}</p> : null}
           </div>
           <div className="wander-sheet">
+            {planError ? <p className="wander-note">{planError}</p> : null}
             <p className="wander-caption">
-              {mode === "hidden_discoveries" && plan?.hidden ? "the interesting way." : "straight to lunch."}
+              {mode === "hidden_discoveries" ? "the interesting way." : "straight to lunch."}
             </p>
             <p className="wander-lead">
-              {mode === "hidden_discoveries" && plan?.hidden
+              {mode === "hidden_discoveries"
                 ? "Curated by Buzz · a morning of little discoveries"
                 : "The conventional route · no discovery stops"}
             </p>
-            <div className="mb-2.5">
+            <div className="mb-2.5" id="routes">
               <WanderRoute
                 title="Fastest route"
-                subtitle={plan ? `Direct to ${plan.destination.name.split(",")[0]}` : "Direct"}
-                selected={!(mode === "hidden_discoveries" && plan?.hidden)}
-                minutes={plan ? legClock(plan.baseline).minutes : undefined}
-                detail={plan ? `min · ${legClock(plan.baseline).km} km` : planning ? "…" : undefined}
+                subtitle={mode === "hidden_discoveries" ? "Fastest to lunch" : `Fastest to ${destQuery}`}
+                selected={mode !== "hidden_discoveries"}
+                minutes="Fastest"
                 onClick={() => setMode("fast_track")}
               />
-              {mode === "hidden_discoveries" && plan?.hidden ? (
+              {mode === "hidden_discoveries" ? (
                 <WanderRoute
                   title="Your pathway"
-                  subtitle={plan.hidden.poi.name}
+                  subtitle="Coffee, design & local heritage"
                   selected
-                  minutes={`+${plan.hidden.extraMinutes}`}
-                  detail={`min · ${legClock(plan.hidden.leg).km} km`}
+                  minutes="Serendipity"
                 />
               ) : null}
             </div>
-            {plan && !plan.hidden ? <p className="wander-note">No stop nearby</p> : null}
             <button
               type="button"
               className="wander-start"
-              disabled={!plan || planning || !plan.hidden}
               onClick={() => {
-                if (!plan?.hidden) return;
                 if (mode === "fast_track") {
                   setMode("hidden_discoveries");
                   return;
@@ -728,7 +696,7 @@ function AppShell() {
                 void startWalk();
               }}
             >
-              {mode === "hidden_discoveries" && plan?.hidden ? "Start wandering ↗" : "Explore with Buzz ↗"}
+              {mode === "hidden_discoveries" ? "Start wandering ↗" : "Explore with Buzz ↗"}
             </button>
           </div>
           <nav className="wander-nav" aria-label="Primary">
@@ -765,20 +733,7 @@ function AppShell() {
       {screen === "walk" ? (
         <section className="walk">
           <div className="absolute inset-0">
-            {mounted ? (
-              <MapCanvas
-                fitPadding={WALK_PAD}
-                route={selectedRoute}
-                routeColor={mode === "hidden_discoveries" ? "#4d2d66" : "#777a83"}
-                origin={plan?.origin}
-                destination={plan?.destination}
-                pois={mode === "hidden_discoveries" ? plan?.pois : []}
-                user={user}
-              />
-            ) : null}
-            {!selectedRoute?.geometry || selectedRoute.geometry.length < 2 ? (
-              <p className="walk-fallback">Route unavailable. The line appears when a real path comes back.</p>
-            ) : null}
+            <V6Map discovery={mode === "hidden_discoveries"} onPlace={openPlace} onBird={() => setScreen("pause")} />
           </div>
           <header className="walk-top">
             <button type="button" className="walk-back" aria-label="Back to Wander" onClick={() => setScreen("wander")}>
@@ -786,41 +741,41 @@ function AppShell() {
             </button>
             <div className="walk-heading">
               <p className="walk-eyebrow">{mode === "hidden_discoveries" ? "Hidden Discoveries" : "Fastest route"}</p>
-              <h3>Towards {placeTitle(plan?.destination.name)}</h3>
+              <h3>Towards {destQuery}</h3>
               <span className="walk-guidance">
                 {replay
                   ? "Location replay"
-                  : !selectedRoute?.geometry || selectedRoute.geometry.length < 2
-                    ? "Route unavailable"
-                    : mode === "hidden_discoveries"
-                      ? "Follow the purple pathway"
-                      : "Follow the direct path"}
+                  : mode === "hidden_discoveries"
+                    ? "Follow the purple pathway · demo"
+                    : "Follow the fastest path · demo"}
               </span>
             </div>
-            <button
-              type="button"
-              className="walk-mute"
-              aria-pressed={muted}
-              aria-label={muted ? "Unmute Buzz" : "Mute Buzz"}
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                const point = user || sampleRoute(selectedRoute, replayIndex) || plan?.origin;
-                if (point) void sendEvent(next ? "mute" : "unmute", point, 10);
-              }}
-            >
-              {muted ? "Unmute" : "Mute"}
-            </button>
           </header>
           <div className="walk-sheet">
             <div className="walk-handle" />
-            <button type="button" className="walk-buzz" aria-label="Talk with Buzz" onClick={() => void startVoice()}>
-              <WalkOrb />
-              <span>
-                <strong>Buzz is with you</strong>
-                <p>{caption || voiceLabel || "Enjoy the walk. I'll keep an eye out."}</p>
-              </span>
-            </button>
+            <div className="v6-buzzline">
+              <button type="button" className="walk-buzz" aria-label="Talk with Buzz" onClick={() => void startVoice()}>
+                <WalkOrb />
+                <span>
+                  <strong>Buzz is with you</strong>
+                  <p>{caption || voiceLabel || "Enjoy the walk. I'll keep an eye out."}</p>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="v6-mute"
+                aria-pressed={muted}
+                aria-label={muted ? "Unmute Buzz" : "Mute Buzz"}
+                onClick={() => {
+                  const next = !muted;
+                  setMuted(next);
+                  const point = user || sampleRoute(selectedRoute, replayIndex) || plan?.origin;
+                  if (point) void sendEvent(next ? "mute" : "unmute", point, 10);
+                }}
+              >
+                {muted ? "Unmute" : "Mute"}
+              </button>
+            </div>
             {voiceLabel === "Continuing in text" ? (
               <form
                 onSubmit={(event) => {
@@ -843,38 +798,37 @@ function AppShell() {
                 />
               </form>
             ) : null}
-            {walkCard === "look" ? (
-              <div className="walk-nudge">
-                <h2>
-                  {nudge && !later ? placeTitle(plan?.pois[0]?.name || plan?.destination.name) : "Look closer"}
-                </h2>
+            {planError ? <p className="walk-note">{planError}</p> : null}
+            {walkCard === "look" && !later ? (
+              <div className="walk-nudge" id="nudge">
+                <p className="v6-eyebrow">Design Week · 5–13 Dec 2026</p>
+                <h2>Hey Woody, we’re in luck!</h2>
                 <p>
-                  {nudge && !later ? nudge.text : "Point the camera at what you notice, or talk with Buzz."}
+                  Design Week is happening at the City Arts &amp; Cultural Centre. I know you love art and design, and
+                  tomorrow is the last day. Shall we check it out?
                 </p>
-                {nudge && !later && nudge.sources.length ? (
-                  <ul className="walk-sources">
-                    {nudge.sources.map((source) => (
-                      <li key={source.id}>
-                        <a href={source.url} target="_blank" rel="noreferrer">
-                          {source.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                ) : nudge && !later ? (
-                  <p className="walk-note">{plan?.evidenceLabel || "No live source"}</p>
+                {nudge ? (
+                  <div>
+                    <p className="walk-note">Live nudge: {nudge.text}</p>
+                    {nudge.sources.length ? (
+                      <ul className="walk-sources">
+                        {nudge.sources.map((source) => (
+                          <li key={source.id}>
+                            <a href={source.url} target="_blank" rel="noreferrer">
+                              {source.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="walk-note">{plan?.evidenceLabel || "No live source"}</p>
+                    )}
+                  </div>
                 ) : null}
-                <button type="button" className="walk-chip" onClick={() => setScreen("wonder")}>
-                  Look closer
+                <button type="button" className="wander-start" onClick={() => openPlace(1)}>
+                  Explore Design Week ↗
                 </button>
-                <button
-                  type="button"
-                  className="walk-textbtn"
-                  onClick={() => {
-                    setLater(true);
-                    setWalkCard("quiet");
-                  }}
-                >
+                <button type="button" className="walk-textbtn" onClick={() => setLater(true)}>
                   Maybe later
                 </button>
                 <button
@@ -894,12 +848,17 @@ function AppShell() {
                   {replay ? "Location replay · next step" : "Location replay"}
                 </button>
               </div>
+            ) : walkCard === "look" && later ? (
+              <button type="button" className="walk-chip" onClick={() => setScreen("wonder")}>
+                Explore with Buzz
+              </button>
             ) : (
-              <div className="walk-nudge">
-                <h2>Hey, slow down a little.</h2>
+              <div className="walk-nudge" id="quietnudge">
+                <h2>Hey Woody, slow down a little.</h2>
                 <p>Hear those birds? Let’s put the destination aside for a moment.</p>
                 <button type="button" className="walk-thumb" onClick={() => setScreen("pause")}>
-                  <LaneMark />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="walk-thumb-art" src={v6Photo(12)} alt="Leafy Chiang Mai lane" />
                   <span>
                     take a little pause ↗<small>Listen to the city around us</small>
                   </span>
@@ -1144,6 +1103,20 @@ function AppShell() {
             </button>
           ))}
         </nav>
+      ) : null}
+
+      {placeStop ? (
+        <V6Place
+          key={placeStop.id}
+          stop={placeStop}
+          onClose={() => setPlaceId(null)}
+          onPrimary={() => {
+            const action = placeStop.action;
+            setPlaceId(null);
+            if (action === "wonder") setScreen("wonder");
+            if (action === "bird") setScreen("pause");
+          }}
+        />
       ) : null}
 
       {toast ? (
