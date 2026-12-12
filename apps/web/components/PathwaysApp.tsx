@@ -29,8 +29,8 @@ type Screen =
   | "future"
   | "pause";
 
-const DEMO_ORIGIN = "Tha Phae Gate, Chiang Mai";
-const DEMO_DEST = "Khao Soi Khun Yai, Chiang Mai";
+const DEMO_ORIGIN = "Tha Phae Gate";
+const DEMO_DEST = "Khao Soi Khun Yai";
 const WANDER_PAD = { top: 188, bottom: 372, left: 32, right: 32 };
 
 const NAV_ICONS = [

@@ -84,37 +84,49 @@ body {
 }
 
 .wander-input {
+  position: relative;
   display: flex;
+  box-sizing: border-box;
+  height: 44px;
   align-items: center;
   border-bottom: 1.5px solid #171811;
   padding: 9px 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 450;
   letter-spacing: -0.45px;
+  line-height: 1.25;
 }
 
 .wander-input input {
   width: 100%;
-  min-height: 28px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
+  line-height: inherit;
   outline: none;
 }
 
+.wander-input:has(.wander-locate) input {
+  padding-left: 22px;
+}
+
 .wander-locate {
+  position: absolute;
+  top: 50%;
+  left: -10px;
   display: grid;
-  min-width: 44px;
-  min-height: 44px;
-  margin: -8px 0;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
   background: transparent;
+  padding: 0;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
+  transform: translateY(-50%);
 }
 
 .wander-note {
@@ -138,7 +150,8 @@ body {
   border: 0;
   border-radius: 0;
   background: linear-gradient(transparent, #faf8ed 9%);
-  padding: 23px 19px 83px;
+  /* 100px clears the tab bar; the ref's 84px lets the button sit under the nav. */
+  padding: 23px 19px 100px;
   box-shadow: none;
 }
 
@@ -293,7 +306,14 @@ body {
 
 .wander .maplibregl-ctrl-bottom-right {
   right: 8px;
-  bottom: 448px;
+  bottom: 400px;
+}
+
+.wander .maplibregl-ctrl-attrib {
+  max-width: 118px;
+  padding: 1px 4px;
+  font-size: 8px;
+  line-height: 1.15;
 }
 
 .journal-grid {
